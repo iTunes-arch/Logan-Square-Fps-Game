@@ -45,10 +45,25 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       optical: { value: false },
       pixel: { value: pixel },
       aa: { value: true },
+      depth: { value: frame.depthTexture },
+      clip: { value: new T.Vector2(0.04, 165) },
+      ink: { value: 0.5 },
     },
     vertexShader: `varying vec2 coord;
   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom;uniform bool optical;uniform vec2 pixel;uniform bool aa;
+    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom,depth;uniform bool optical;uniform vec2 pixel,clip;uniform bool aa;uniform float ink;
+   float eye(vec2 uv){
+     float z=texture2D(depth,uv).x*2.-1.;
+     return 2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x));
+   }
+   // Stylised ink on depth breaks, shared with the daylight pipeline.
+   float edges(vec2 uv){
+     float d=eye(uv);
+     float a=eye(uv+vec2(pixel.x,0.)),b=eye(uv-vec2(pixel.x,0.));
+     float c=eye(uv+vec2(0.,pixel.y)),e=eye(uv-vec2(0.,pixel.y));
+     float j=max(abs(a+b-2.*d),abs(c+e-2.*d))/d;
+     return smoothstep(.04,.16,j)*(1.-smoothstep(25.,120.,d));
+   }
    float luma(vec3 rgb){return dot(rgb,vec3(.299,.587,.114));}
    vec3 readColor(vec2 uv){return sqrt(max(texture2D(image,uv).rgb,vec3(0.)));}
    void main(){
@@ -73,6 +88,7 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
     vec2 gate=coord*(1.-coord);
     c*=mix(.87,1.02,smoothstep(.0,.047,gate.x*gate.y));
     c+=vec3(.009,.005,.002)*smoothstep(.45,.85,luma(c));
+    c=mix(c,c*vec3(.24,.21,.2),edges(coord)*ink);
     gl_FragColor=vec4(clamp(c,0.,1.),1.);
    }`,
   })
@@ -118,6 +134,7 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       renderer.clear()
     },
     shade(camera: T.PerspectiveCamera) {
+      shader.uniforms.clip.value.set(camera.near, camera.far)
       shadows(renderer, camera)
     },
     compositeCalls() {

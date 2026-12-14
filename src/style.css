@@ -343,6 +343,15 @@ strong {
   font-size: 36px;
   color: #ffdc9d;
 }
+#hit.head {
+  font-size: 44px;
+  color: #ff6a3d;
+}
+#hit.kill {
+  font-size: 52px;
+  color: #ff2f2f;
+  text-shadow: 0 0 6px #000;
+}
 #notice {
   top: 22%;
   background: #021322d6;

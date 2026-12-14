@@ -325,6 +325,8 @@ let yaw = 0,
   reload = 0,
   hit = 0,
   notice = 0
+// What the last hit was, for the marker: 0 body, 1 head, 2 kill.
+let hitKind = 0
 let phase: 'inbound' | 'defend' | 'clear' | 'board' | 'ride' | 'arrive' = 'inbound'
 // A run that arrived by train from the previous station.
 let run = takeRun(stationId)
@@ -694,6 +696,7 @@ function shoot() {
     enemy: (typeof pool)[number] | undefined,
     prop: (typeof props)[number] | undefined
   const sphere = new T.Sphere()
+  let head = false
   for (const e of pool) {
     if (!e.g.visible || e.hp <= 0) continue
     for (const h of [0.43, 0.93, 1.29, 1.58]) {
@@ -706,6 +709,7 @@ function shoot() {
       ) {
         distance = point.distanceTo(cam.position)
         enemy = e
+        head = h === 1.58
       }
     }
   }
@@ -739,16 +743,32 @@ function shoot() {
   const spec = arsenal[weapon]
   function hurt(e: (typeof pool)[number], amount: number, p: T.Vector3) {
     e.hp -= amount
-    e.hurt = 0.12
+    e.hurt = head ? 0.2 : 0.12
     hit = 0.13
-    burst(p, 6, 0x913124)
+    hitKind = head ? 1 : 0
+    burst(p, head ? 12 : 6, 0x913124)
+    // Stagger: the hit shoves the body back along the shot.
+    const push = Math.min(0.32, 0.06 * amount) * (head ? 1.4 : 1)
+    const back = e.g.position.clone()
+    back.x += ray.direction.x * push
+    back.z += ray.direction.z * push
+    // Only where it stays on the same floor and clear of walls (no shoving
+    // anyone off the elevated platform or through a partition).
+    if (
+      Math.abs(level.floor(back.x, back.z, e.g.position.y) - e.g.position.y) < 0.2 &&
+      !walls.some((b) => b.distanceToPoint(back) < 0.19)
+    )
+      e.g.position.copy(back)
+    if (head) fx(2600, 180, 0.16, 0.22, true) // sharp crack on a headshot
     if (e.hp <= 0) {
       kills++
       e.fall = 0.64
+      hit = 0.32
+      hitKind = 2
       fx(150, 62, 0.38, 0.2)
     }
   }
-  if (enemy) hurt(enemy, spec.power, point)
+  if (enemy) hurt(enemy, spec.power * (head ? 2.2 : 1), point)
   if (prop) {
     prop.hp -= Math.min(3, spec.power)
     burst(point, prop.hp <= 0 ? 26 : 7, prop.glass ? 0xb1e5ff : 0xc79053)
@@ -1104,6 +1124,7 @@ function play(dt: number) {
     }
   el('hurt').style.opacity = String(damage)
   el('hit').innerText = hit > 0 ? '×' : ''
+  el('hit').className = hit > 0 ? ['body', 'head', 'kill'][hitKind] : ''
   el('notice').hidden = notice <= 0
   el('cross').hidden = aim > 0.3
   const update = (id: string, html: string) => {

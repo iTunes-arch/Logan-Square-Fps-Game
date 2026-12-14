@@ -50,28 +50,27 @@ POSTERS = [
 
 
 def posters(w=1536, h=512):
-    """Six poster faces side by side (each 256 x 512 px, 0.6 m x 1.2 m)."""
-    img = Image.new('RGB', (w, h))
+    """Six poster faces side by side (each 256 x 512 px, 0.6 m x 1.2 m):
+    the illustrated posters from Logan Square (src/posters.webp) on top,
+    a transit-style footer band below."""
+    art = Image.open(os.path.join(HERE, '..', '..', 'src', 'posters.webp')).convert('RGB')
+    aw = art.width // 3
+    img = Image.new('RGB', (w, h), '#f2efe6')
     d = ImageDraw.Draw(img)
-    big = ImageFont.truetype(tx.FONT, 52)
-    small = ImageFont.truetype(tx.FONT_R, 17)
-    for i, (bg, ink, l1, l2, line) in enumerate(POSTERS):
+    foot = [('#1f4e8c', '#f2efe6', 'Ride the Blue Line'), ('#2b2b2b', '#e2b23a', 'Next stop: California'),
+            ('#b3261e', '#f2efe6', 'Milwaukee Ave Art Walk'), ('#1d6b45', '#f2efe6', 'Owl service all night'),
+            ('#f2efe6', '#1a1a1a', 'Logan Square to O\'Hare'), ('#1f4e8c', '#f2efe6', 'Stay behind the line')]
+    small = ImageFont.truetype(tx.FONT, 19)
+    for i in range(6):
         x0 = i * 256
-        d.rectangle([x0, 0, x0 + 255, h], fill=bg)
-        # Big graphic block.
-        d.rectangle([x0 + 20, 40, x0 + 236, 250], fill=ink if i % 2 else '#00000030')
-        d.ellipse([x0 + 60, 70, x0 + 196, 226], fill=bg if i % 2 else ink)
-        for j, t in enumerate((l1, l2)):
-            tw = d.textlength(t, font=big)
-            sc = min(1.0, 216 / max(tw, 1))
-            f = ImageFont.truetype(tx.FONT, int(52 * sc))
-            tw = d.textlength(t, font=f)
-            d.text((x0 + 128 - tw / 2, 280 + j * 62), t, fill=ink, font=f)
+        a = art.crop(((i % 3) * aw, 0, (i % 3 + 1) * aw, art.height)).resize((256, 384), Image.LANCZOS)
+        img.paste(a, (x0, 0))
+        bg, ink, line = foot[i]
+        d.rectangle([x0, 384, x0 + 255, h], fill=bg)
         tw = d.textlength(line, font=small)
         d.text((x0 + 128 - tw / 2, 430), line, fill=ink, font=small)
         d.rectangle([x0, 0, x0 + 255, h - 1], outline='#111', width=3)
     a = np.asarray(img).astype(float) / 255
-    a *= (0.9 + 0.12 * fbm(w, 16, 4, seed=8)[:h, :w])[..., None]
     save('posters', a)
 
 
