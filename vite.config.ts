@@ -1,0 +1,19 @@
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  base: '/Logan-Square-Fps-Game/',
+  plugins: [VitePWA({
+    manifest: {
+      name: 'Logan Square',
+      short_name: 'Logan Square',
+      display: 'standalone',
+      theme_color: '#162436',
+      background_color: '#162436',
+      icons: [192, 512].map(size => ({
+        src: `icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png'
+      }))
+    },
+    workbox: { globPatterns: ['**/*.{js,css,html,png,webmanifest}'] }
+  })]
+})
