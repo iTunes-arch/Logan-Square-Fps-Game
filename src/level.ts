@@ -43,6 +43,8 @@ export interface Station {
   tagline: string
   objective: string
   footer: string
+  // Second line of the body-camera overlay.
+  unit: string
   walls: T.Box3[]
   props: Breakable[]
   // Turnstile line: centre x, floor height y and the plane z.

@@ -973,41 +973,66 @@ function play(dt: number) {
   }
   update(
     'wave',
-    '<small>WAVE</small><strong>' +
-      String(round).padStart(2, '0') +
-      '</strong><i></i>' +
-      kills +
-      ' KILLS',
+    'WAVE ' + String(round).padStart(2, '0') + '  ' + String(kills).padStart(3, '0') + ' KILLS',
   )
   update(
     'team',
-    'SURVIVORS  ' +
+    'SURVIVORS ' +
       survivors.filter((s) => s.hp > 0).length +
-      '/3<br>' +
-      survivors
-        .map((s) => '<span><b style="width:' + s.hp + '%"></b></span>')
-        .join(''),
+      '/3  ' +
+      survivors.map((s) => String(Math.max(0, Math.round(s.hp))).padStart(3, '0')).join(' '),
   )
+  const bars = Math.round(Math.max(0, hp) / 10)
   update(
     'health',
-    '<em>+</em><strong>' +
-      hp +
-      '</strong><span><b style="width:' +
-      hp +
-      '%;background:' +
-      (hp > 35 ? '#ddf4ff' : '#ff563e') +
-      '"></b></span>',
+    '<span' +
+      (hp > 35 ? '' : ' class="low"') +
+      '>HP ' +
+      String(Math.max(0, hp)).padStart(3, '0') +
+      '  ' +
+      '\u258c'.repeat(bars) +
+      '<span style="opacity:.35">' +
+      '\u258c'.repeat(10 - bars) +
+      '</span></span>',
   )
   update(
     'ammo',
-    '<small>' +
-      arsenal[weapon].name +
-      '</small>' +
+    arsenal[weapon].name.toUpperCase() +
+      '  ' +
       (reload > 0
         ? 'RELOADING'
-        : '<strong>' + ammo[weapon] + '</strong> / ' + caps[weapon]),
+        : String(ammo[weapon]).padStart(2, '0') + '/' + caps[weapon]),
   )
+  stamp()
 }
+// Body-camera timestamp in Chicago time with its UTC offset, as on a
+// recording overlay. The unit line is per station.
+const clockFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Chicago',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZoneName: 'longOffset',
+})
+let lastStamp = ''
+function stamp() {
+  const parts: Record<string, string> = {}
+  for (const p of clockFormat.formatToParts(new Date())) parts[p.type] = p.value
+  const offset = (parts.timeZoneName || 'GMT-06:00').replace('GMT', '').replace(':', '') || '+0000'
+  const text =
+    parts.year + '-' + parts.month + '-' + parts.day + ' ' +
+    parts.hour + ':' + parts.minute + ':' + parts.second + ' ' + offset
+  if (text === lastStamp) return
+  lastStamp = text
+  el('clock').textContent = text
+}
+el('unit').textContent = level.unit
+stamp()
+setInterval(stamp, 1000)
 let last = 0,
   samples: number[] = [],
   frames = 0

@@ -1,4 +1,6 @@
 @import '@fontsource/barlow-condensed/latin-800.css';
+@import '@fontsource/roboto-mono/latin-500.css';
+@import '@fontsource/roboto-mono/latin-700.css';
 * {
   box-sizing: border-box;
 }
@@ -495,4 +497,161 @@ strong {
 #start:disabled {
   cursor: progress;
   opacity: 0.76;
+}
+
+/* Body-camera overlay: white monospaced caps with a dark outline, a running
+   timestamp and the unit line, over every screen. */
+#stamp,
+#hud,
+#menu,
+h1,
+h2,
+p,
+button,
+select,
+.eyebrow,
+footer,
+#stats,
+#hud small,
+#hud strong,
+#health em,
+.actions button {
+  font-family: 'Roboto Mono', 'DejaVu Sans Mono', monospace;
+}
+#stamp,
+#hud,
+h1,
+.eyebrow,
+p,
+footer,
+.actions button {
+  color: #f4f4f1;
+  text-shadow:
+    -1px -1px 0 #000a,
+    1px -1px 0 #000a,
+    -1px 1px 0 #000a,
+    1px 1px 0 #000a,
+    0 0 6px #0009;
+}
+#stamp {
+  position: fixed;
+  z-index: 2;
+  top: 4.4vh;
+  left: 4vw;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  font-size: clamp(13px, 2.15vh, 21px);
+  line-height: 1.22;
+  letter-spacing: 0.04em;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+#hud {
+  font-weight: 700;
+  font-size: clamp(13px, 2.15vh, 21px);
+  letter-spacing: 0.04em;
+}
+#wave,
+#ammo,
+#health,
+#team {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  display: block;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.22;
+}
+#wave,
+#team {
+  top: 4.4vh;
+  right: 4vw;
+  left: auto;
+  text-align: right;
+}
+#team {
+  top: calc(4.4vh + 1.25em);
+}
+#health,
+#ammo {
+  bottom: 5vh;
+}
+#health {
+  left: 4vw;
+}
+#ammo {
+  right: 4vw;
+  text-align: right;
+  color: #f4f4f1;
+}
+#hud small,
+#hud strong,
+#health em {
+  font-size: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  font-weight: 700;
+}
+#hud .low {
+  color: #ff4a3a;
+}
+#stats {
+  font-weight: 500;
+  font-size: 12px;
+}
+h1 {
+  background: none;
+  color: #f4f4f1;
+  font-weight: 700;
+  font-size: min(12vh, 9vw);
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.eyebrow {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.eyebrow:before {
+  background: #f4f4f1;
+  height: 2px;
+}
+p {
+  font-weight: 500;
+}
+.actions button,
+#start {
+  font-weight: 700;
+  font-size: clamp(15px, 2.2vh, 22px);
+  letter-spacing: 0.08em;
+  background: #0006;
+  border: 2px solid #f4f4f1cc;
+  border-radius: 0;
+  box-shadow: none;
+}
+.actions button:hover,
+#start:hover {
+  background: #f4f4f1;
+  color: #050505;
+  text-shadow: none;
+}
+#start svg {
+  width: 16px;
+}
+footer .line {
+  display: none;
+}
+#intro {
+  margin-top: 9vh;
+}
+@media (max-width: 620px) {
+  #stamp {
+    font-size: 11px;
+  }
 }

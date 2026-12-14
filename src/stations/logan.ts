@@ -28,6 +28,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
     tagline: 'ZOMBIE SURVIVAL',
     objective:
       'Hold the stairs. Protect the survivors<br>behind the turnstiles.',
+    unit: 'CTA BODY 4 X26103107',
     footer: 'LOGAN SQUARE · V7',
     walls,
     props,
