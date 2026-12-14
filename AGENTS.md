@@ -14,3 +14,4 @@ Use the baked lighting of Mirror’s Edge (2008) as a reference for soft bounced
 - Prefer baked GI and AO, reflection probes, selective normal maps, atlases, instancing, LOD, visibility culling and streaming. Export Blender work as GLB with KTX2 textures. Use 512–1024 px maps by default and reserve 2048 for prominent surfaces. Track licenses and dispose of unloaded resources.
 - When game development starts, provide presets, dynamic resolution, fullscreen, frame timing and a repeatable benchmark. Compare median and 95th percentile frame times after warmup on the same route. Preserve visual quality where budgets allow.
 - Keep TypeScript modular. Run npm run build and npm test after changes. Check the production preview, offline reload and project subpath. Offer a preview for visual review.
+- Workflow: after finished work passes npm run build and npm test, commit, push the working branch and merge it into main (the owner has approved merging every time).
