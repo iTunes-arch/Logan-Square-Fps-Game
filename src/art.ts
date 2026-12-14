@@ -149,7 +149,7 @@ export function bake(group: T.Group) {
     if (
       !(child instanceof T.Mesh) ||
       !(child.material instanceof T.MeshBasicMaterial) ||
-      child.material.transparent ||
+      (child.material.transparent && !child.material.map) ||
       child.material.vertexColors
     )
       continue
@@ -258,3 +258,69 @@ export const blue = 0x087fe6,
   dark = 0x152333,
   silver = 0xb5c6ce,
   half = Math.PI / 2
+
+// Combine stationary light halos into one camera-facing batch, preserving the
+// original color, depth test, and relative scale for every light.
+export function batchHalos(group: T.Group) {
+  const centers: number[] = [],
+    corners: number[] = [],
+    tints: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  for (const item of [...group.children]) {
+    if (!(item instanceof T.Sprite) || item.material.map !== glow) continue
+    const first = centers.length / 3
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]) {
+      centers.push(...item.position.toArray())
+      corners.push((x - 0.5) * item.scale.x, (y - 0.5) * item.scale.y)
+      tints.push(...item.material.color.toArray(), item.material.opacity)
+      uv.push(x, y)
+    }
+    indices.push(first, first + 1, first + 2, first, first + 2, first + 3)
+    group.remove(item)
+  }
+  if (!indices.length) return
+  const geo = new T.BufferGeometry()
+  for (const [key, data, n] of [
+    ['position', centers, 3],
+    ['offsetXY', corners, 2],
+    ['tint', tints, 4],
+    ['uv', uv, 2],
+  ] as const)
+    geo.setAttribute(key, new T.Float32BufferAttribute(data, n))
+  geo.setIndex(indices)
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { sprite: { value: glow } },
+    vertexShader: `
+ attribute vec2 offsetXY;
+ attribute vec4 tint;
+ varying vec4 colorAlpha;
+ varying vec2 vUv;
+ void main(){
+ vec4 p=modelViewMatrix*vec4(position,1.);
+ p.xy+=offsetXY;
+ gl_Position=projectionMatrix*p;
+ colorAlpha=tint;
+ vUv=uv;
+ }`,
+    fragmentShader: `
+ varying vec2 vUv;
+ varying vec4 colorAlpha;
+ uniform sampler2D sprite;
+ void main(){
+ gl_FragColor=texture2D(sprite,vUv)*colorAlpha;
+ #include <colorspace_fragment>
+ }`,
+  })
+  const lights = new T.Mesh(geo, mat)
+  lights.frustumCulled = false
+  group.add(lights)
+}

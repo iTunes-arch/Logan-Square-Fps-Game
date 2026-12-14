@@ -40,3 +40,19 @@ test('game launch controls and offline assets ship together', () => {
   for (const asset of assets) assert.ok(sw.includes(asset[0]), asset[0])
   assert.match(sw, /\.woff2/)
 })
+
+test('offline cache includes all character and environment textures', () => {
+  const sw = read('sw.js')
+  for (const key of [
+    'infected',
+    'passengers',
+    'jackets',
+    'fabric',
+    'surfaces',
+  ]) {
+    const file = sw.match(
+      new RegExp('assets/' + key + '-[a-zA-Z0-9_-]+\\.webp'),
+    )?.[0]
+    assert.ok(file && existsSync('dist/' + file), key)
+  }
+})

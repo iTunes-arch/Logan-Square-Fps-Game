@@ -1,3 +1,4 @@
+import { distress } from './finish'
 import * as T from 'three'
 import {
   G,
@@ -15,7 +16,7 @@ import {
   grad,
   bake,
   halo,
-  mesh,
+  batchHalos,
 } from './art'
 const cobalt = 0x0864de
 const metal = texture(256, 512, (c, w, h) => {
@@ -77,29 +78,173 @@ export function openDoors(t: number) {
   doors[0].position.z = -0.65 * t
   doors[1].position.z = 0.65 * t
 }
-export const lamps: T.Sprite[] = []
+
+const ad = label('Blue Line   •   Chicago', '#064b93', '#ffffff', 512, 90)
+const warning = label('Do not lean on doors', '#ffc444', '#191922', 384, 75)
+const brushed = texture(256, 128, (c, w, h) => {
+  grad(c, ['#535e6b', '#afbdcd', '#e5ecee', '#92a2b2', '#526577'])
+  for (let i = 0; i < h; i++) {
+    c.fillStyle = 'rgba(12,24,40,' + Math.random() * 0.075 + ')'
+    c.fillRect(0, i, w, 1)
+  }
+  noise(c, 13)
+})
+const ribbed = texture(512, 256, (c, w, h) => {
+  grad(c, ['#b0bdc7', '#d5d5c8', '#68778b', '#95a8bd', '#566478', '#222e40'])
+  for (let i = 21; i < h - 21; i += 11) {
+    c.fillStyle = '#0a1c3599'
+    c.fillRect(0, i, w, 3)
+    c.fillStyle = '#f5ffffb9'
+    c.fillRect(0, i + 3, w, 2)
+  }
+  noise(c, 22)
+})
+const tint = texture(256, 256, (c, w, h) => {
+  grad(c, ['#071326', '#3e5f7e', '#182a43', '#07142a', '#010818'])
+  c.fillStyle = '#d4f0fe5a'
+  for (let i = 0; i < 7; i++) c.fillRect(0, 40 + i * 8, w, 3)
+  noise(c, 8)
+})
+distress(brushed, 3, 1, 0.33)
+distress(ribbed, 3, 2, 0.21)
+distress(enamel, 3, 1, 0.2)
+const seats = texture(256, 256, (c, w, h) => {
+  grad(
+    c,
+    ['#688bb4', '#295588', '#154273', '#1d3365', '#3362a0', '#0a2557'],
+    true,
+  )
+  noise(c, 32)
+  c.strokeStyle = '#97bceb87'
+  c.lineWidth = 3
+  c.strokeRect(12, 9, w - 24, h - 18)
+  for (let j = 0; j < 9; j++)
+    for (let k = 0; k < 8; k++) {
+      c.fillStyle = (j + k) % 2 ? '#759dcc91' : '#dddeff60'
+      c.fillRect(29 + j * 24, 31 + k * 27, 5, 12)
+    }
+})
+const aisle = texture(256, 512, (c, w, h) => {
+  grad(
+    c,
+    ['#1b2327', '#75787a', '#cdbfaa', '#949899', '#23313a', '#111722'],
+    true,
+  )
+  c.fillStyle = '#171d2055'
+  for (let i = 0; i < 4; i++) c.fillRect(0, (i * h) / 4, w, 2)
+  noise(c, 46)
+})
+const lineMap = texture(512, 96, (c, w, h) => {
+  c.fillStyle = '#efede2'
+  c.fillRect(0, 0, w, h)
+  c.fillStyle = '#0b63bb'
+  c.fillRect(14, 58, 484, 6)
+  c.font = 'bold 24px Arial'
+  c.fillText('Blue Line   •   O’Hare', 14, 34)
+  for (let i = 0; i < 17; i++) {
+    c.beginPath()
+    c.arc(16 + i * 30, 61, 7, 0, 7)
+    c.fill()
+  }
+})
 export function buildTrain() {
   for (let n = 0; n < 4; n++) {
     const z = -7.32 - n * 14.84
-    box(body, 0x1c2836, 0, 1.44, z, 2.55, 2.88, 14.6)
+    // Full-depth car with a linoleum aisle, back windows, seats and ceiling rails.
+    box(body, 0x555f67, 0, -0.028, z, 2.76, 0.096, 14.6)
+    panel(body, aisle, 0, 0.024, z, 2.68, 14.51, 0, -half)
+    for (const k of [-1, 1]) {
+      box(body, dark, 1.207, 1.286, z + k * 3.9, 0.125, 2.57, 1.36)
+      for (const j of [-1, 1]) {
+        const dz = z + k * 3.9 + j * 0.326
+        box(body, brushed, 1.123, 1.26, dz, 0.081, 2.51, 0.63)
+        box(body, dark, 1.07, 1.75, dz, 0.057, 1.23, 0.498)
+        panel(body, glass, 1.035, 1.75, dz, 0.415, 1.146, -half)
+        panel(body, warning, 1.072, 1.01, dz, 0.43, 0.085, -half)
+      }
+    }
+    box(body, 0xfff1ce, 0, 2.76, z, 2.74, 0.14, 14.59)
+    box(body, 0xccc6b1, 1.32, 1.34, z, 0.13, 2.72, 14.55)
+    for (const k of [-1, 1]) {
+      box(body, 0x727f8a, 0, 1.39, z + k * 7.28, 2.72, 2.78, 0.065)
+      box(body, 0xfffdeb, k * 0.8, 2.66, z, 0.24, 0.057, 14.4)
+      rod(
+        body,
+        silver,
+        [k * 0.63, 2.28, z - 7.2],
+        [k * 0.63, 2.28, z + 7.2],
+        0.028,
+      )
+      for (let i = 0; i < 6; i++) {
+        const p = z - 6.35 + i * 2.52
+        rod(body, silver, [k * 0.63, 0.03, p], [k * 0.63, 2.65, p], 0.025)
+        if (n < 2)
+          for (const shift of [0.4, 1.13]) {
+            rod(
+              body,
+              dark,
+              [k * 0.63, 2.32, p + shift],
+              [k * 0.63, 2.067, p + shift],
+              0.014,
+            )
+            rod(
+              body,
+              0xb5cdd7,
+              [k * 0.63, 2.067, p + shift - 0.066],
+              [k * 0.63, 2.067, p + shift + 0.066],
+              0.021,
+            )
+          }
+      }
+    }
     box(body, 0x909fa7, 0, 2.98, z, 2.5, 0.23, 14.6)
     box(body, 0x121b27, 0, -0.19, z, 2.46, 0.41, 14.4)
     for (const a of [-1, 1]) {
       const dz = z + a * 3.9
+      for (const k of [-1, 1]) {
+        box(body, 0x1f2732, -1.402, 1.29, dz + k * 0.658, 0.043, 2.58, 0.051)
+        rod(
+          body,
+          0x939eaa,
+          [-1.446, 0.72, dz + k * 0.79],
+          [-1.446, 1.219, dz + k * 0.79],
+          0.018,
+        )
+      }
+      box(body, 0xbac7d1, -1.412, 2.59, dz, 0.093, 0.041, 1.47)
+      box(body, 0xffc661, -1.42, 0.033, dz, 0.083, 0.045, 1.33)
       for (const q of [-1, 1]) {
         const wz = dz + q * 0.9
         rod(body, 0x35404c, [-1.32, -0.31, wz], [1.32, -0.31, wz], 0.32)
         rod(body, 0x161821, [-1.33, -0.31, wz], [1.33, -0.31, wz], 0.18)
       }
-      box(body, 0xc5a875, -1.281, 1.28, dz, 0.018, 2.45, 1.32)
-      panel(body, glass, -1.297, 1.62, dz, 1.25, 1.9, -half)
+      box(body, metal, -1.32, 2.74, dz, 0.17, 0.36, 1.36)
+      box(body, 0xf7cb5e, -1.321, 0.032, dz, 0.16, 0.035, 1.48)
+      box(body, dark, -1.428, 2.669, dz, 0.02, 0.068, 0.289)
+      box(body, 0xffae2e, -1.449, 2.668, dz, 0.022, 0.043, 0.12)
       box(body, 0xeafff5, -1.31, 2.52, dz, 0.025, 0.075, 1.25)
       for (let i = 0; i < 2; i++) {
         const d = doors[i],
           wz = dz + (i - 0.5) * 0.646
-        box(d, silver, -1.343, 1.29, wz, 0.042, 2.59, 0.633)
-        box(d, dark, -1.37, 1.82, wz, 0.02, 1.13, 0.47)
-        panel(d, glass, -1.385, 1.82, wz, 0.403, 1.03, -half)
+        box(d, silver, -1.343, 0.61, wz, 0.042, 1.23, 0.633)
+        box(d, silver, -1.343, 2.466, wz, 0.042, 0.246, 0.633)
+        for (const side of [-1, 1]) {
+          box(d, silver, -1.343, 1.787, wz + side * 0.27, 0.04, 1.16, 0.1)
+          box(d, dark, -1.368, 1.787, wz + side * 0.219, 0.024, 1.16, 0.036)
+          box(d, dark, -1.37, 1.787 + side * 0.548, wz, 0.026, 0.054, 0.451)
+        }
+        panel(d, tint, -1.373, 1.787, wz, 0.428, 1.056, -half)
+        box(
+          d,
+          dark,
+          -1.367,
+          1.26,
+          wz + (i === 0 ? 0.31 : -0.31),
+          0.01,
+          2.52,
+          0.022,
+        )
+        panel(d, warning, -1.371, 1.06, wz, 0.4, 0.07, -half)
         box(d, 0x606874, -1.372, 0.19, wz, 0.01, 0.21, 0.57)
       }
     }
@@ -109,12 +254,69 @@ export function buildTrain() {
       [5.92, 2.67, 2],
     ]) {
       const cz = z + pos
-      box(body, metal, -1.328, 1.45, cz, 0.117, 2.9, len)
+      panel(body, ribbed, -1.398, 0.658, cz, len, 1.316, -half)
+      box(body, 0x576671, -1.32, 0.652, cz, 0.12, 1.294, len)
+      panel(body, brushed, -1.399, 2.642, cz, len, 0.551, -half)
+      box(body, silver, -1.33, 2.636, cz, 0.12, 0.548, len)
       for (let j = 0; j < count; j++) {
-        const wz = cz + len * ((j + 0.5) / count - 0.5)
-        box(body, 0x222833, -1.395, 1.84, wz, 0.034, 1.05, len / count - 0.2)
-        panel(body, glass, -1.415, 1.84, wz, len / count - 0.28, 0.96, -half)
-        box(body, 0x91bcca, -1.422, 2.147, wz, 0.011, 0.022, len / count - 0.31)
+        const w = len / count,
+          wz = cz + len * ((j + 0.5) / count - 0.5)
+        for (const k of [-1, 1]) {
+          box(
+            body,
+            brushed,
+            -1.338,
+            1.84,
+            wz + k * (w * 0.5 - 0.05),
+            0.129,
+            1.08,
+            0.1,
+          )
+          box(
+            body,
+            dark,
+            -1.41,
+            1.84,
+            wz + k * (w * 0.5 - 0.12),
+            0.04,
+            1.062,
+            0.052,
+          )
+          box(body, dark, -1.417, 1.84 + k * 0.492, wz, 0.044, 0.071, w - 0.244)
+          box(body, silver, -1.42, 1.84 + k * 0.543, wz, 0.036, 0.032, w - 0.19)
+        }
+        panel(body, tint, -1.41, 1.84, wz, w - 0.26, 0.938, -half)
+        box(body, dark, 1.24, 1.794, wz, 0.04, 1.09, w - 0.14)
+        panel(body, glass, 1.212, 1.794, wz, w - 0.22, 0.956, -half)
+        box(body, 0x455b67, 1.201, 2.501, wz, 0.041, 0.248, w - 0.16)
+        panel(
+          body,
+          j % 2 ? ad : lineMap,
+          1.175,
+          2.501,
+          wz,
+          w - 0.21,
+          0.205,
+          -half,
+        )
+        for (const offset of [-0.24, 0.24]) {
+          const seatZ = wz + offset
+          box(body, seats, 0.927, 0.512, seatZ, 0.586, 0.113, 0.46)
+          box(body, 0x354458, 0.692, 0.477, seatZ, 0.036, 0.034, 0.467)
+          box(
+            body,
+            silver,
+            1.187,
+            0.87,
+            seatZ,
+            0.133,
+            0.738,
+            0.475,
+          ).rotation.z = -0.099
+          box(body, seats, 1.146, 0.868, seatZ, 0.106, 0.722, 0.46).rotation.z =
+            -0.099
+          box(body, 0x5b7184, 0.963, 0.256, seatZ, 0.446, 0.415, 0.415)
+        }
       }
     }
     panel(body, id, -1.405, 2.61, z + 6.6, 0.51, 0.23, -half)
@@ -176,7 +378,7 @@ export function buildTrain() {
         0.044,
       )
       if (j === 1) {
-        lamps.push(halo(train, lx, 0.9, 0.36, 2.96, 2.96, 0xffcf8f, 0.61))
+        halo(train, lx, 0.9, 0.36, 2.96, 2.96, 0xffcf8f, 0.61)
         halo(train, lx, 0.9, 0.36, 1.55, 1.55, 0xffedd1, 1)
         halo(train, lx, 0.9, 0.36, 5.2, 0.19, 0xfef0d1, 0.77)
       }
@@ -201,6 +403,14 @@ export function buildTrain() {
       )
     rod(body, silver, [k * 0.326, 0.34, 0.242], [k * 0.326, 1.37, 0.242], 0.014)
   }
+  batchHalos(train)
   bake(body)
   doors.forEach(bake)
+  body.parent!.traverse((m) => {
+    if (m instanceof T.Mesh && m.material.map === tint) {
+      m.material.transparent = true
+      m.material.opacity = 0.46
+      m.material.depthWrite = false
+    }
+  })
 }

@@ -1,9 +1,10 @@
+import { portraits } from './people'
 import './style.css'
 import * as T from 'three'
 import { halo, rnd } from './art'
 import { station, props, surface, walls } from './station'
 import { buildTrain, train, stops, openDoors } from './train'
-import { person, animate, blaster, crowd } from './actors'
+import { person, animate, blaster, crowd, idle, lightCrowd } from './actors'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -18,8 +19,9 @@ const scene = new T.Scene(),
   view = new T.PerspectiveCamera(62, 1, 0.01, 3)
 render.autoClear = false
 scene.background = new T.Color(0x071625)
-scene.fog = new T.FogExp2(0x112337, 0.035)
+scene.fog = new T.FogExp2(0x102437, 0.03)
 cam.rotation.order = 'YXZ'
+lightCrowd(scene)
 station(scene)
 buildTrain()
 scene.add(train)
@@ -150,7 +152,7 @@ const extras = [
   return g
 })
 const pool = Array.from({ length: 20 }, (_, i) => {
-  const g = person(i % 4)
+  const g = person((i + Math.floor(i / 4)) % 4)
   scene.add(g)
   g.visible = false
   return {
@@ -166,10 +168,11 @@ const pool = Array.from({ length: 20 }, (_, i) => {
     fall: 0,
   }
 })
-const updateCrowd = crowd(
-  scene,
-  pool.map((e) => e.g),
-)
+const updateCrowd = crowd(scene, [
+  ...pool.map((e) => e.g),
+  ...extras,
+  ...survivors.map((s) => s.g),
+])
 const pieces = new T.InstancedMesh(
   new T.BoxGeometry(),
   new T.MeshBasicMaterial(),
@@ -271,8 +274,8 @@ function spawn() {
     e.hurt = 0
     e.spawn = Math.floor(i / 4) * 1.28 + (i % 4) * 0.18 + 0.46
     e.g.scale.y = 0.93 + rnd() * 0.13
-    e.g.rotation.set(0, 0, 0)
-    e.g.position.set(3.56, 0, train.position.z + stops[i % 4])
+    e.g.rotation.set(0, -Math.PI / 2, 0)
+    e.g.position.set(4.83, 0, train.position.z + stops[i % 4])
     e.speed = 1.32 + Math.min(round * 0.14, 1.74) + rnd() * 0.47
   })
 }
@@ -559,12 +562,17 @@ function updateWave(dt: number) {
       const close = p.distanceTo(player) < 1.23
       const goal = close ? player : survivor.g.position
       const targetX = p.z < -2 ? e.lane : p.z < 10 ? e.lane : goal.x
-      const dest = close
-        ? player
-        : v(targetX, 0, p.z < -3 ? p.z + 0.42 : goal.z)
+      const dest =
+        p.x > 3.15
+          ? v(2.9, 0, p.z)
+          : close
+            ? player
+            : v(targetX, 0, p.z < -3 ? p.z + 0.42 : goal.z)
       const delta = dest.clone().sub(p)
       delta.y = 0
-      e.g.rotation.y = Math.atan2(delta.x, delta.z)
+      const facing = Math.atan2(delta.x, delta.z) - e.g.rotation.y
+      e.g.rotation.y +=
+        Math.atan2(Math.sin(facing), Math.cos(facing)) * Math.min(1, dt * 10)
       e.hurt -= dt
       e.cool -= dt
       const attacking = p.distanceTo(goal) < 1.14
@@ -608,7 +616,15 @@ function updateWave(dt: number) {
         }
       }
       e.phase += dt * e.speed * (attacking ? 7 : 4.4)
-      animate(e.g, e.phase)
+      animate(
+        e.g,
+        e.phase,
+        attacking ? Math.max(0, Math.sin((e.cool - 0.46) * 7.2)) : 0,
+      )
+      if (e.hurt > 0) {
+        e.g.children[0].rotation.x -= e.hurt * 2.2
+        e.g.children[0].children[1].rotation.z += e.hurt * 1.7
+      }
     }
     if (!pool.some((e) => e.hp > 0 || e.fall > 0)) {
       phase = 'clear'
@@ -642,7 +658,7 @@ function play(dt: number) {
   if (mode !== 'play') return
   if ((fire || keys.has('Space')) && shot <= 0 && reload <= 0) shoot()
   for (const [i, s] of survivors.entries()) {
-    s.g.children[0].position.y = 0.852 + 0.009 * Math.sin(time * 3 + i)
+    idle(s.g, time + i * 3)
     s.g.rotation.y = Math.PI + Math.sin(time * 1.6 + i * 3) * 0.13
   }
   const waist = 1 - aim,
@@ -767,4 +783,6 @@ function tick(now: number) {
     }
   }
 }
-requestAnimationFrame(tick)
+portraits
+  .then(() => requestAnimationFrame(tick))
+  .catch(() => requestAnimationFrame(tick))
