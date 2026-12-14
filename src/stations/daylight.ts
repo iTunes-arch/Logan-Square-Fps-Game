@@ -51,15 +51,13 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     uniforms: {
       image: { value: frame.texture },
       bloom: { value: glowB.texture },
-      pixel: { value: pixel },
       exposure,
-      fxaa: { value: true },
       time: { value: 0 },
     },
     vertexShader:
       'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `varying vec2 coord;
-    uniform sampler2D image,bloom;uniform vec2 pixel;uniform float exposure,time;uniform bool fxaa;
+    uniform sampler2D image,bloom;uniform float exposure,time;
     // AgX base contrast (Troy Sobotka), as fitted for real-time use.
     vec3 agx(vec3 c){
       const mat3 inM=mat3(.842479062253094,.0423282422610123,.0423756549057051,
@@ -94,34 +92,50 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
     void main(){
       vec3 c=shade(coord);
-      if(fxaa){
-        vec3 nw=shade(coord-pixel),ne=shade(coord+pixel*vec2(1.,-1.));
-        vec3 sw=shade(coord+pixel*vec2(-1.,1.)),se=shade(coord+pixel);
-        float a=luma(nw),b=luma(ne),d=luma(sw),e=luma(se),m=luma(c);
-        float lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));
-        if(hi-lo>max(.05,hi*.12)){
-          vec2 dir=vec2(d+e-a-b,a+d-b-e);
-          dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.03*(a+b+d+e)+.008),vec2(-5.),vec2(5.))*pixel;
-          vec3 n1=(shade(coord-dir*.167)+shade(coord+dir*.167))*.5;
-          vec3 n2=.5*n1+.25*(shade(coord-dir*.5)+shade(coord+dir*.5));
-          c=(luma(n2)<lo||luma(n2)>hi)?n1:n2;
-        }
-      }
       vec2 v=coord*(1.-coord);
       c*=mix(.8,1.,smoothstep(0.,.06,v.x*v.y));
       // Ordered dither keeps the sky gradient free of bands.
       c+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
-      gl_FragColor=vec4(clamp(c,0.,1.),1.);
+      c=clamp(c,0.,1.);
+      // Luma in alpha for the FXAA pass.
+      gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));
     }`,
   })
   const quad = new FullScreenQuad(composite)
+  // FXAA on the graded 8-bit frame: every tap is one texture read.
+  const ldr = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const fxaaShader = new T.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { image: { value: ldr.texture }, pixel: { value: pixel } },
+    vertexShader:
+      'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `varying vec2 coord;uniform sampler2D image;uniform vec2 pixel;
+    void main(){
+      vec4 m=texture2D(image,coord);
+      float a=texture2D(image,coord-pixel).a,b=texture2D(image,coord+pixel*vec2(1.,-1.)).a;
+      float d=texture2D(image,coord+pixel*vec2(-1.,1.)).a,e=texture2D(image,coord+pixel).a;
+      float lo=min(m.a,min(min(a,b),min(d,e))),hi=max(m.a,max(max(a,b),max(d,e)));
+      vec3 c=m.rgb;
+      if(hi-lo>max(.05,hi*.12)){
+        vec2 dir=vec2(d+e-a-b,a+d-b-e);
+        dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.03*(a+b+d+e)+.008),vec2(-5.),vec2(5.))*pixel;
+        vec4 n1=(texture2D(image,coord-dir*.167)+texture2D(image,coord+dir*.167))*.5;
+        vec4 n2=.5*n1+.25*(texture2D(image,coord-dir*.5)+texture2D(image,coord+dir*.5));
+        c=(n2.a<lo||n2.a>hi)?n1.rgb:n2.rgb;
+      }
+      gl_FragColor=vec4(c,1.);
+    }`,
+  })
+  const fxaaQuad = new FullScreenQuad(fxaaShader)
+  let fxaaOn = false
   let bloomOn = true
   return {
     exposure,
     begin(t: number, aa: boolean) {
       const { width, height } = renderer.domElement
-      // Multisample the HDR frame above 576p; FXAA below.
-      const samples = aa && height > 600 ? 4 : 0
+      // Multisample the HDR frame only at Ultra (1080p); FXAA below.
+      const samples = aa && height > 900 ? 4 : 0
       if (frame.width !== width || frame.height !== height || frame.samples !== samples) {
         frame.setSize(width, height)
         if (frame.samples !== samples) {
@@ -129,7 +143,8 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
           frame.dispose()
         }
       }
-      composite.uniforms.fxaa.value = aa && samples === 0
+      fxaaOn = aa && samples === 0
+      if (fxaaOn && (ldr.width !== width || ldr.height !== height)) ldr.setSize(width, height)
       composite.uniforms.time.value = t % 100
       bloomOn = height > 500
       if (bloomOn) {
@@ -142,7 +157,7 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     },
     shade() {},
     compositeCalls() {
-      return bloomOn ? 3 : 1
+      return (bloomOn ? 3 : 1) + (fxaaOn ? 1 : 0)
     },
     finish() {
       const u = blurShader.uniforms
@@ -161,9 +176,15 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
         renderer.setRenderTarget(glowB)
         renderer.clear()
       }
-      renderer.setRenderTarget(null)
-      renderer.clear()
-      quad.render(renderer)
+      if (fxaaOn) {
+        renderer.setRenderTarget(ldr)
+        quad.render(renderer)
+        renderer.setRenderTarget(null)
+        fxaaQuad.render(renderer)
+      } else {
+        renderer.setRenderTarget(null)
+        quad.render(renderer)
+      }
     },
   }
 }

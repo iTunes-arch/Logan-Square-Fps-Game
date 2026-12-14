@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Breakable, Station } from '../level'
 import { stops } from '../train'
 import { daylight, sky } from './daylight'
@@ -153,6 +154,9 @@ const SPECS: Record<string, Spec> = {
   screen: { color: 0x58b4ff, emit: 1.4 },
 }
 
+const BUMPY = new Set([
+  'deck', 'brick', 'stone', 'terracotta', 'tactile', 'corrugated', 'seam', 'tile', 'benchwood', 'ties', 'ironwork',
+])
 const loader = new T.TextureLoader()
 const sets = new Map<string, T.Texture>()
 function load(name: string, color: boolean) {
@@ -165,7 +169,7 @@ function load(name: string, color: boolean) {
     t.flipY = false
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace
-    t.anisotropy = 8
+    t.anisotropy = 4
     sets.set(key, t)
   }
   return t
@@ -216,7 +220,7 @@ const lightsMaps = `
     iblIrradiance += getIBLIrradiance( geometryNormal );
   #endif
 #endif
-#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( REFLECT )
   float specOcclusion = 1.0;
   #ifdef USE_LIGHTMAP
     specOcclusion = clamp( dot( lightMapIrradiance, vec3( .2126, .7152, .0722 ) ) / 2.6, .03, 1. );
@@ -224,13 +228,15 @@ const lightsMaps = `
   radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * specOcclusion;
 #endif
 `
-function patch(m: T.MeshStandardMaterial) {
+function patch(m: T.MeshStandardMaterial, reflect: boolean) {
+  // Only glossy and metal surfaces sample the sky for reflections.
+  if (reflect) m.defines = { REFLECT: '' }
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_fragment_begin>', lightsBegin())
       .replace('#include <lights_fragment_maps>', lightsMaps)
   }
-  m.customProgramCacheKey = () => 'california-lightmap'
+  m.customProgramCacheKey = () => 'california-lightmap' + (reflect ? '-r' : '')
 }
 
 const materials = new Map<string, T.MeshStandardMaterial | T.MeshPhysicalMaterial>()
@@ -259,7 +265,8 @@ function material(name: string, atlas: string, lightMap?: T.Texture) {
     roughness: s.rough ?? 0.6,
     metalness: s.metal ?? 0,
     map: s.set ? tiled(load(s.set, true), tile) : null,
-    normalMap: s.set ? (tiled(load(s.set, false), tile) ?? null) : null,
+    // Relief maps only where the surface reads up close.
+    normalMap: s.set && BUMPY.has(s.set) ? (tiled(load(s.set, false), tile) ?? null) : null,
     alphaTest: s.cut ? 0.5 : 0,
     side: s.cut ? T.DoubleSide : T.FrontSide,
   })
@@ -276,7 +283,7 @@ function material(name: string, atlas: string, lightMap?: T.Texture) {
   if (lightMap) {
     m.lightMap = lightMap
     m.lightMapIntensity = Math.PI
-    patch(m)
+    patch(m, (s.rough ?? 0.6) < 0.5 || (s.metal ?? 0) > 0)
   }
   m.name = name
   materials.set(key, m)
@@ -381,7 +388,9 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
         const atlas = u.atlas ?? 'core'
         ;(m.material as T.Material).dispose()
         m.material = material(name, atlas, lightMap(atlas))
-        m.castShadow = !SPECS[name]?.glass && name !== 'ground' && name !== 'apron'
+        // Static shadows are baked into the lightmap's alpha; only things
+        // that move or break cast real-time shadows.
+        m.castShadow = !!u.tag?.startsWith('prop-') && !SPECS[name]?.glass
         m.receiveShadow = true
         m.updateMatrixWorld(true)
         const g = m.geometry
@@ -399,6 +408,27 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
           }
           grp.add(m)
         } else scenery.add(m)
+      }
+      // One draw call per material: merge the static pieces that share one.
+      const byMaterial = new Map<T.Material, T.Mesh[]>()
+      for (const m of [...scenery.children])
+        if (m instanceof T.Mesh) {
+          const list = byMaterial.get(m.material as T.Material) ?? []
+          list.push(m)
+          byMaterial.set(m.material as T.Material, list)
+        }
+      for (const [mat, list] of byMaterial) {
+        if (list.length < 2) continue
+        const merged = mergeGeometries(list.map((m) => m.geometry))
+        if (!merged) continue
+        const one = new T.Mesh(merged, mat)
+        one.castShadow = list[0].castShadow
+        one.receiveShadow = true
+        for (const m of list) {
+          m.geometry.dispose()
+          scenery.remove(m)
+        }
+        scenery.add(one)
       }
       for (const [tag, g] of breakables) {
         const glass = tag.startsWith('prop-pane')
@@ -529,7 +559,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
         })
       }
       // Keep the shadow frustum around the camera, snapped to texels.
-      const size = f.height > 700 ? 4096 : f.height > 500 ? 2048 : 1024
+      const size = f.height > 700 ? 2048 : 1024
       if (sun.shadow.mapSize.x !== size) {
         sun.shadow.mapSize.set(size, size)
         sun.shadow.map?.dispose()
