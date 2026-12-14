@@ -92,6 +92,10 @@ export interface Station {
 
 export type StationId = 'logan' | 'california'
 export const stationIds: StationId[] = ['logan', 'california']
+export const stationNames: Record<StationId, string> = {
+  logan: 'Logan Square',
+  california: 'California',
+}
 
 export function chosenStation(): StationId {
   const q = new URLSearchParams(location.search).get('station')

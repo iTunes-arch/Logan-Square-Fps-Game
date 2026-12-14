@@ -8,7 +8,8 @@ import * as T from 'three'
 import { halo, rnd } from './art'
 import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd, idle } from './actors'
-import { chosenStation, stationIds, type Station } from './level'
+import { chosenStation, stationIds, stationNames, type Station } from './level'
+import { WAVES_PER_STOP, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -49,7 +50,8 @@ const walker = { gate: -1 }
 let vy = 0,
   onFloor = true,
   landing = 0
-buildTrain()
+const next = nextStation(stationId)
+buildTrain(stationNames[next])
 pack()
 scene.add(train)
 train.position.set(level.train.x, level.train.y, level.train.title)
@@ -319,7 +321,13 @@ let yaw = 0,
   reload = 0,
   hit = 0,
   notice = 0
-let phase: 'inbound' | 'defend' | 'clear' = 'inbound'
+let phase: 'inbound' | 'defend' | 'clear' | 'board' | 'ride' | 'arrive' = 'inbound'
+// A run that arrived by train from the previous station.
+let run = takeRun(stationId)
+let leaving = false,
+  called = false
+const riding = () => phase === 'board' || phase === 'ride' || phase === 'arrive'
+const doorsOpen = () => phase === 'board' || (phase === 'arrive' && timer > 8.6)
 const caps = arsenal.map((a) => a.capacity),
   ammo = [...caps]
 let best = Number(localStorage.getItem('round') || 0)
@@ -398,7 +406,34 @@ function reset() {
     p.group.visible = true
   }
   for (const b of chips) b.life = 0
+  fade(0)
+  if (run && mode === 'play') {
+    // Arriving by train: the run carries on inside the car as it pulls in.
+    round = run.round
+    kills = run.kills
+    hp = run.hp
+    weapon = run.weapon
+    ammo.splice(0, caps.length, ...run.ammo)
+    survivors.forEach((s, i) => {
+      s.hp = run!.survivors[i] ?? 100
+      s.g.visible = s.hp > 0
+    })
+    run = null
+    phase = 'arrive'
+    timer = 0
+    train.position.z = level.train.stop - level.train.approach
+    openDoors(0)
+    seat(train, 0, 3.9, -0.45, player)
+    yaw = Math.PI / 2
+    pitch = -0.04
+    fade(1)
+    banner('NEXT STOP   /   ' + level.name.toUpperCase(), 4)
+    return
+  }
   arrival()
+}
+function fade(a: number) {
+  el('fade').style.opacity = String(a)
 }
 function release() {
   keys.clear()
@@ -442,8 +477,11 @@ function change(state: State) {
     survivors.forEach((s) => (s.g.visible = true))
   }
   el('edition').textContent = level.footer
+  if (!title) run = null
   el('tag').textContent = title
-    ? level.tagline
+    ? run
+      ? 'NEXT STOP   /   WAVE ' + String(run.round + 1).padStart(2, '0')
+      : level.tagline
     : 'WAVE ' + round + '   /   ' + kills + ' ELIMINATED'
   el('title').innerHTML = title
     ? level.title
@@ -451,12 +489,14 @@ function change(state: State) {
       ? 'PAUSED'
       : 'SHIFT<br>OVER'
   el('desc').innerHTML =
-    title || paused
+    title && run
+      ? 'Your train is pulling into ' + level.name + '. Hold the station for ' + WAVES_PER_STOP + ' more waves.'
+      : title || paused
       ? level.objective
       : hp <= 0
         ? 'You were overrun.'
         : 'The survivors were lost.'
-  el('startText').textContent = title ? 'PLAY' : paused ? 'RESUME' : 'RETRY'
+  el('startText').textContent = title ? (run ? 'CONTINUE' : 'PLAY') : paused ? 'RESUME' : 'RETRY'
   el('quit').hidden = title
   el('best').textContent = best ? 'BEST WAVE   ' + best : ''
 }
@@ -539,6 +579,7 @@ window.onkeyup = (e) => keys.delete(e.code)
 // A jump can clear a low bin. Descending onto it leaves a stable landing.
 function footprint(x: number, z: number) {
   const y = player.y
+  if (riding() && carAt(train, x, z, doorsOpen()) >= 0) return train.position.y
   let height = level.floor(x, z, y)
   function check(b: T.Box3) {
     // Ignore structure overhead or on a lower level.
@@ -556,6 +597,15 @@ function footprint(x: number, z: number) {
   return height
 }
 function blocked(x: number, z: number) {
+  if (riding()) {
+    // Aboard, the car is the floor: move within it, or out through an
+    // open door onto the platform.
+    const open = doorsOpen()
+    const here = carAt(train, player.x, player.z, open),
+      there = carAt(train, x, z, open)
+    if (there >= 0) return here >= 0 && here !== there
+    if (here >= 0 && !open) return true
+  }
   if (level.outside(x, z, player.y)) return true
   const h = footprint(x, z)
   return (
@@ -704,8 +754,82 @@ function shoot() {
     }
   } else if (!enemy && distance < 75) burst(point, 4, 0xebcc88)
 }
+// Between stations: the train waits for the player, carries them out of
+// the station and, on the next page, into the next one.
+const DEPART = 11
+function carry(z: number) {
+  const dz = z - train.position.z
+  if (carAt(train, player.x, player.z, true) >= 0) player.z += dz
+  for (const s of survivors) if (s.g.userData.riding) s.g.position.z += dz
+  train.position.z = z
+}
+function trip() {
+  const NEXT = stationNames[next].toUpperCase()
+  if (phase === 'board') {
+    openDoors(1)
+    if (notice <= 0) banner('BOARD THE TRAIN   /   NEXT STOP ' + NEXT, 3)
+    const car = carAt(train, player.x, player.z, false)
+    if (car < 0 || !aboard(train, player.x, player.z)) return
+    phase = 'ride'
+    timer = 0
+    // The survivors come aboard with the player.
+    survivors.forEach((s, i) => {
+      if (!s.hp) return
+      seat(train, car, [-1.6, 0.4, 1.9][i], [0.55, 0.2, 0.6][i], s.g.position)
+      s.g.userData.riding = true
+    })
+    banner('DOORS CLOSING   /   NEXT STOP ' + NEXT, 4)
+    fx(785, 785, 0.4, 0.1)
+    fx(605, 605, 0.41, 0.1, false, 0.25)
+    return
+  }
+  if (phase === 'ride') {
+    openDoors(Math.max(0, 1 - timer * 1.5))
+    const t = Math.max(0, timer - 1.4)
+    if (t > 0 && t < 0.1) {
+      fx(152, 45, 5, 0.56)
+      fx(620, 85, 6, 0.73, true)
+    }
+    carry(level.train.stop + 0.6 * t * t)
+    fade(T.MathUtils.smoothstep(timer, DEPART - 2.6, DEPART - 0.3))
+    if (timer > DEPART && !leaving) {
+      leaving = true
+      saveRun({
+        to: next,
+        round,
+        kills,
+        hp,
+        weapon,
+        ammo: [...ammo],
+        survivors: survivors.map((s) => s.hp),
+      })
+      const url = new URL(location.href)
+      url.searchParams.set('station', next)
+      location.href = url.toString()
+    }
+    return
+  }
+  // Arriving: the train brakes into the platform with the player aboard.
+  const k = Math.min(1, timer / 8)
+  carry(level.train.stop - level.train.approach * (1 - k) ** 2)
+  fade(1 - T.MathUtils.smoothstep(timer, 0.2, 1.6))
+  openDoors(T.MathUtils.clamp((timer - 8.4) * 1.56, 0, 1))
+  if (timer > 8.4 && !called) {
+    called = true
+    banner(level.name.toUpperCase() + '   /   STEP OFF THE TRAIN', 4)
+    fx(785, 785, 0.4, 0.1)
+  }
+  if (timer > 9.2 && carAt(train, player.x, player.z, true) < 0) {
+    phase = 'clear'
+    timer = 0
+  }
+}
 function updateWave(dt: number) {
   timer += dt
+  if (riding()) {
+    trip()
+    return
+  }
   if (phase === 'inbound') {
     train.position.z =
       level.train.stop -
@@ -850,6 +974,7 @@ function updateWave(dt: number) {
       banner('WAVE CLEAR   /   +25 HEALTH', 3)
       fx(485, 970, 0.65, 0.17)
       fx(56, 245, 4.7, 0.39)
+      if (round % WAVES_PER_STOP === 0 && !benchmark) phase = 'board'
     }
   }
 }
@@ -1161,7 +1286,7 @@ function tick(now: number) {
       el('title').textContent = result
       el('title').style.fontSize = 'clamp(40px, 7vw, 114px)'
       el('desc').textContent = timing
-      el('startText').textContent = 'PLAY'
+      el('startText').textContent = run ? 'CONTINUE' : 'PLAY'
       el('start').onclick = () => {
         const url = new URL(location.href)
         url.searchParams.delete('benchmark')
@@ -1178,7 +1303,7 @@ function tick(now: number) {
 
 function ready() {
   input('start').disabled = false
-  el('startText').textContent = 'PLAY'
+  el('startText').textContent = run ? 'CONTINUE' : 'PLAY'
   if (benchmark) {
     sound = false
     change('play')

@@ -1,0 +1,84 @@
+import type * as T from 'three'
+import { stationIds, type StationId } from './level'
+
+// Riding the train between stations. Each station hosts WAVES_PER_STOP
+// waves; then the train waits with its doors open, the player boards and
+// rides to the next station on the line. The trip spans a page load: the
+// run is saved in sessionStorage and picked up by the next station, which
+// starts with the player inside the car as it pulls in.
+export const WAVES_PER_STOP = 5
+
+export function nextStation(id: StationId): StationId {
+  return stationIds[(stationIds.indexOf(id) + 1) % stationIds.length]
+}
+
+export interface Run {
+  to: StationId
+  round: number
+  kills: number
+  hp: number
+  weapon: number
+  ammo: number[]
+  survivors: number[]
+}
+
+const KEY = 'ride'
+export function saveRun(run: Run) {
+  sessionStorage.setItem(KEY, JSON.stringify(run))
+}
+// The saved run for this station, if the player arrived by train.
+export function takeRun(id: StationId): Run | null {
+  const raw = sessionStorage.getItem(KEY)
+  sessionStorage.removeItem(KEY)
+  if (!raw) return null
+  try {
+    const run = JSON.parse(raw) as Run
+    return run.to === id ? run : null
+  } catch {
+    return null
+  }
+}
+
+// Car layout in train space (see buildTrain): four 14.6 m cars run -z
+// from the cab, the doors are on the -x side, 3.9 m either side of each
+// car's centre.
+const CARS = 4
+const carCentre = (n: number) => -7.32 - n * 14.84
+const INSIDE_X = [-1.15, 1.1]
+const DOOR_X = [-2.5, -1.0]
+const DOOR_HALF = 0.55
+
+// Which car (0-3) the point is in, or -1. With doors open the doorways
+// and the gap to the platform count as part of the car.
+export function carAt(train: T.Object3D, x: number, z: number, doorsOpen: boolean) {
+  const lx = x - train.position.x,
+    lz = z - train.position.z
+  for (let n = 0; n < CARS; n++) {
+    const c = carCentre(n)
+    if (lz < c - 7.15 || lz > c + 7.15) continue
+    if (lx > INSIDE_X[0] && lx < INSIDE_X[1]) return n
+    if (
+      doorsOpen &&
+      lx > DOOR_X[0] &&
+      lx <= INSIDE_X[0] &&
+      (Math.abs(lz - c - 3.9) < DOOR_HALF || Math.abs(lz - c + 3.9) < DOOR_HALF)
+    )
+      return n
+  }
+  return -1
+}
+
+// Fully inside a car, clear of the doorways.
+export function aboard(train: T.Object3D, x: number, z: number) {
+  const lx = x - train.position.x
+  return carAt(train, x, z, false) >= 0 && lx > INSIDE_X[0] + 0.25
+}
+
+// World position near a car's door (inside), for arrivals and survivors.
+export function seat(train: T.Object3D, car: number, dz: number, lx: number, out: T.Vector3) {
+  return out.set(
+    train.position.x + lx,
+    train.position.y,
+    train.position.z + carCentre(car) + dz,
+  )
+}

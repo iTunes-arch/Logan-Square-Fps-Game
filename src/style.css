@@ -659,3 +659,6 @@ footer .line {
   width: auto;
   padding: 0 18px;
 }
+
+/* Black-out while the train runs between stations. */
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40}

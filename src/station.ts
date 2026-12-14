@@ -257,7 +257,11 @@ export function environmentTick(t: number, phase: string, round: number) {
     1 - 0.23 * pulse,
   )
   const msg =
-    phase === 'defend' ? 'DOORS OPEN' : phase === 'clear' ? 'DEPARTING' : 'DUE'
+    phase === 'defend' || phase === 'board'
+      ? 'DOORS OPEN'
+      : phase === 'clear' || phase === 'ride'
+        ? 'DEPARTING'
+        : 'DUE'
   const content = round + msg
   if (lastBoard === content) return
   lastBoard = content

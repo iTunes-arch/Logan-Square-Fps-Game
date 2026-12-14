@@ -122,13 +122,6 @@ const tint = texture(256, 256, (c, w, h) => {
 distress(brushed, 3, 1, 0.33)
 patina(brushed, 3, 1, 0.68)
 
-const interiorLED = label(
-  'NEXT   •   CALIFORNIA',
-  '#100e0d',
-  '#ff9f21',
-  576,
-  62,
-)
 const aisle = texture(256, 512, (c, w, h) => {
   grad(
     c,
@@ -152,7 +145,8 @@ const lineMap = texture(512, 96, (c, w, h) => {
     c.fill()
   }
 })
-export function buildTrain() {
+export function buildTrain(next: string) {
+  const interiorLED = label('NEXT   •   ' + next.toUpperCase(), '#100e0d', '#ff9f21', 576, 62)
   for (let n = 0; n < 4; n++) {
     const z = -7.32 - n * 14.84
     // Full-depth car with a linoleum aisle, back windows, seats and ceiling rails.

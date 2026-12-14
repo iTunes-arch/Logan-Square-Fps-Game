@@ -166,3 +166,15 @@ test('comparison is separate from the offline game and has nine real pairs', () 
     assert.ok(!pair[0].equals(pair[1]), view)
   }
 })
+
+test('California ships its station model and lightmaps offline', () => {
+  const sw = read('sw.js')
+  for (const name of ['california', 'lm-core', 'lm-far', 'lm-ground'])
+    assert.match(sw, new RegExp('assets/' + name + '-[\\w-]+\\.(?:glb|webp)'), name)
+})
+
+test('station switch and train ride overlay ship in the page', () => {
+  const html = read('index.html')
+  for (const id of ['station', 'fade', 'stamp', 'clock', 'unit'])
+    assert.ok(html.includes('id="' + id + '"'), id)
+})
