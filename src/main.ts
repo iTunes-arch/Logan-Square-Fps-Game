@@ -247,6 +247,8 @@ const pool = Array.from({ length: 20 }, (_, i) => {
     hurt: 0,
     cool: 0,
     fall: 0,
+    // 0 walker, 1 runner (fast, fragile), 2 brute (big, slow, tough).
+    kind: 0,
   }
 })
 const updateCrowd = crowd(scene, [
@@ -376,10 +378,13 @@ function spawn() {
     e.cool = 0.7
     e.hurt = 0
     e.spawn = Math.floor(i / 4) * 1.28 + (i % 4) * 0.18 + 0.46
-    e.g.scale.y = 0.93 + rnd() * 0.13
+    e.kind = round >= 4 && i % 6 === 5 ? 2 : round >= 3 && i % 4 === 2 ? 1 : 0
+    const size = [1, 0.95, 1.17][e.kind]
+    e.g.scale.set(size, size * (0.93 + rnd() * 0.13), size)
     e.g.children[5].visible = e.g.children[6].visible = true
     e.g.rotation.set(0, level.spawn(i, train.position.z, e.g.position), 0)
-    e.speed = 1.32 + Math.min(round * 0.14, 1.74) + rnd() * 0.47
+    e.speed = (1.32 + Math.min(round * 0.14, 1.74) + rnd() * 0.47) * [1, 1.45, 0.68][e.kind]
+    if (e.hp) e.hp = [e.hp, Math.max(1, e.hp - 1), Math.ceil(e.hp * 2.5)][e.kind]
   })
 }
 function reset() {
@@ -700,9 +705,10 @@ function shoot() {
   for (const e of pool) {
     if (!e.g.visible || e.hp <= 0) continue
     for (const h of [0.43, 0.93, 1.29, 1.58]) {
+      // Hit volumes follow the body's size (brutes are bigger).
       sphere.center.copy(e.g.position)
-      sphere.center.y += h
-      sphere.radius = h === 1.58 ? 0.255 : 0.357
+      sphere.center.y += h * e.g.scale.y
+      sphere.radius = (h === 1.58 ? 0.255 : 0.357) * e.g.scale.x
       if (
         ray.intersectSphere(sphere, point) &&
         point.distanceTo(cam.position) < distance
@@ -956,7 +962,7 @@ function updateWave(dt: number) {
         e.cool = 0.89
         fx(270, 55, 0.34, 0.51, true)
         if (close) {
-          hp = Math.max(0, hp - 12)
+          hp = Math.max(0, hp - (e.kind === 2 ? 20 : 12))
           damage = 1
         } else {
           survivor.fear = 1
