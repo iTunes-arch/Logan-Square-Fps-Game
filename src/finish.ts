@@ -75,8 +75,20 @@ distress(cladding, 2, 1, 0.46)
 
 // Project a softened image of the fluorescent bays onto polished terrazzo.
 // This has no second camera or offscreen scene render.
+const headlight = { value: 0 },
+  pulse = { value: 1 }
+export function updateReflections(z: number, t: number) {
+  headlight.value = z
+  pulse.value =
+    1 -
+    0.2 *
+      Math.pow(Math.max(0, Math.sin(1.74 * t)), 21) *
+      (0.5 + 0.5 * Math.sin(t * 21))
+}
 export const polish = new T.MeshBasicMaterial()
 polish.onBeforeCompile = (s) => {
+  s.uniforms.cab = headlight
+  s.uniforms.pulse = pulse
   s.vertexShader =
     'varying vec3 surfacePoint;\n' +
     s.vertexShader.replace(
@@ -84,7 +96,7 @@ polish.onBeforeCompile = (s) => {
       '#include <project_vertex>\n surfacePoint=(modelMatrix*vec4(transformed,1.)).xyz;',
     )
   s.fragmentShader =
-    'varying vec3 surfacePoint;\n' +
+    'uniform float cab,pulse;varying vec3 surfacePoint;\n' +
     s.fragmentShader.replace(
       '#include <map_fragment>',
       `
@@ -98,7 +110,28 @@ polish.onBeforeCompile = (s) => {
  float light=mix(.14,1.,smoothstep(.04,.33,strip));
  float angle=1.-clamp(normalize(eye).y,0.,1.);
  float scuff=clamp(.73+scatter*2.1,.05,1.);
- diffuseColor.rgb+=vec3(.55,.76,.98)*panel*light*pass*scuff*(.045+.25*angle*angle);
+ float zone=surfacePoint.z;
+ float x=surfacePoint.x;
+ float soft=.5+.5*cos(zone*1.2566+2.51);
+ float cut=1.-smoothstep(1.,3.,abs(x));
+ float sky=mix(.48,1.27,soft)*cut;
+ diffuseColor.rgb=diffuseColor.rgb*(vec3(.62,.83,1.16)+vec3(.96,.84,.52)*sky*pulse);
+ float pool=1.-smoothstep(2.,6.,abs(x));
+ float overhead=surfacePoint.y>2.?1.:panel*pass;
+ diffuseColor.rgb+=vec3(.69,.89,1.)*overhead*light*scuff*(.075+.48*angle*angle)*pulse;
+ float lamps=1.-smoothstep(.0,5.,abs(zone-cab-2.));
+ float railSide=smoothstep(1.,3.4,x);
+ diffuseColor.rgb+=railSide*lamps*vec3(.88,.53,.17)*scuff;
+ float beyond=smoothstep(12.,19.,zone);
+ diffuseColor.rgb+=beyond*vec3(.64,.79,1.)*scuff*(.31+.35*abs(sin(x*.9)));
+ // The upper windows cast soft, angled shafts across the fare hall.
+ float edge=abs(abs(x+.22*(zone-20.))-3.72);
+ float daylight=(1.-smoothstep(.85,1.98,edge))*smoothstep(9.4,19.2,zone);
+ float mullion=smoothstep(.018,.094,abs(fract((x+.22*zone)*.91)-.5));
+ diffuseColor.rgb+=daylight*vec3(1.00,.81,.58)*(.3+.7*mullion);
+ float shadows=1.-smoothstep(.0,1.9,abs(zone-15.55));
+ diffuseColor.rgb*=1.-shadows*(.31+.3*cos(x*4.456));
+
  diffuseColor.rgb+=vec3(.09,.036,.01)*scuff;
  `,
     )

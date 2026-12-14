@@ -17,6 +17,7 @@ import {
   bake,
   halo,
   batchHalos,
+  mesh,
 } from './art'
 const cobalt = 0x0864de
 const metal = texture(256, 512, (c, w, h) => {
@@ -60,7 +61,7 @@ const dest = texture(384, 96, (c, w, h) => {
   c.fillStyle = '#94eaff'
   c.font = 'bold 70px Arial'
   c.textAlign = 'center'
-  c.fillText("O'HARE", 192, 74)
+  c.fillText('FOREST PARK', 192, 74, 363)
   for (let i = 0; i < w; i += 5) {
     c.fillStyle = '#00133896'
     c.fillRect(i, 0, 1, h)
@@ -108,6 +109,13 @@ const tint = texture(256, 256, (c, w, h) => {
 distress(brushed, 3, 1, 0.33)
 distress(ribbed, 3, 2, 0.21)
 distress(enamel, 3, 1, 0.2)
+const interiorLED = label(
+  'NEXT   •   CALIFORNIA',
+  '#100e0d',
+  '#ff9f21',
+  576,
+  62,
+)
 const seats = texture(256, 256, (c, w, h) => {
   grad(
     c,
@@ -140,7 +148,7 @@ const lineMap = texture(512, 96, (c, w, h) => {
   c.fillStyle = '#0b63bb'
   c.fillRect(14, 58, 484, 6)
   c.font = 'bold 24px Arial'
-  c.fillText('Blue Line   •   O’Hare', 14, 34)
+  c.fillText('Blue Line   •   Forest Park', 14, 34)
   for (let i = 0; i < 17; i++) {
     c.beginPath()
     c.arc(16 + i * 30, 61, 7, 0, 7)
@@ -180,20 +188,25 @@ export function buildTrain() {
         rod(body, silver, [k * 0.63, 0.03, p], [k * 0.63, 2.65, p], 0.025)
         if (n < 2)
           for (const shift of [0.4, 1.13]) {
+            const zGrip = p + shift
             rod(
               body,
-              dark,
-              [k * 0.63, 2.32, p + shift],
-              [k * 0.63, 2.067, p + shift],
-              0.014,
+              0xffbe1d,
+              [k * 0.63, 2.32, zGrip],
+              [k * 0.63, 2.18, zGrip],
+              0.013,
             )
-            rod(
+            mesh(
               body,
-              0xb5cdd7,
-              [k * 0.63, 2.067, p + shift - 0.066],
-              [k * 0.63, 2.067, p + shift + 0.066],
-              0.021,
-            )
+              new T.TorusGeometry(0.083, 0.013, 5, 12),
+              0xffc51e,
+              k * 0.63,
+              2.107,
+              zGrip,
+              1,
+              1.13,
+              1,
+            ).rotation.y = half
           }
       }
     }
@@ -201,6 +214,26 @@ export function buildTrain() {
     box(body, 0x121b27, 0, -0.19, z, 2.46, 0.41, 14.4)
     for (const a of [-1, 1]) {
       const dz = z + a * 3.9
+      for (const side of [-1, 1]) {
+        const divider = dz + side * 0.85
+        panel(
+          body,
+          tint,
+          0.893,
+          1.13,
+          divider,
+          0.69,
+          1.98,
+          side === 1 ? Math.PI : 0,
+        )
+        rod(body, silver, [0.55, 0.03, divider], [0.55, 2.26, divider], 0.024)
+        rod(body, silver, [0.55, 2.26, divider], [1.21, 2.26, divider], 0.022)
+      }
+      panel(body, interiorLED, 1.021, 2.527, dz, 1.47, 0.158, -half)
+      for (const k of [-1, 1]) {
+        box(body, 0xf9d864, k * 0.68, 0.037, dz, 0.027, 0.01, 1.61)
+        box(body, 0xf9d864, 0, 0.037, dz + k * 0.813, 1.38, 0.01, 0.029)
+      }
       for (const k of [-1, 1]) {
         box(body, 0x1f2732, -1.402, 1.29, dz + k * 0.658, 0.043, 2.58, 0.051)
         rod(
@@ -300,6 +333,14 @@ export function buildTrain() {
           -half,
         )
         for (const offset of [-0.24, 0.24]) {
+          if (pos === 0 && (j === 1 || j === 2)) {
+            const x = 0.828 + offset
+            box(body, seats, x, 0.521, wz, 0.453, 0.11, 0.51)
+            box(body, silver, x, 0.26, wz, 0.409, 0.44, 0.36)
+            box(body, silver, x, 0.91, wz - 0.227, 0.473, 0.8, 0.122)
+            box(body, seats, x, 0.913, wz - 0.18, 0.449, 0.748, 0.075)
+            continue
+          }
           const seatZ = wz + offset
           box(body, seats, 0.927, 0.512, seatZ, 0.586, 0.113, 0.46)
           box(body, 0x354458, 0.692, 0.477, seatZ, 0.036, 0.034, 0.467)
@@ -407,6 +448,34 @@ export function buildTrain() {
   bake(body)
   doors.forEach(bake)
   body.parent!.traverse((m) => {
+    if (
+      m instanceof T.Mesh &&
+      [ribbed, brushed, tint, enamel].includes(m.material.map)
+    ) {
+      m.material.onBeforeCompile = (
+        shader: T.WebGLProgramParametersWithUniforms,
+      ) => {
+        shader.vertexShader =
+          'varying vec3 carPos;\n' +
+          shader.vertexShader.replace(
+            '#include <project_vertex>',
+            '#include <project_vertex>\n carPos=(modelMatrix*vec4(transformed,1.)).xyz;',
+          )
+        shader.fragmentShader =
+          'varying vec3 carPos;\n' +
+          shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            `
+        #include <map_fragment>
+        vec3 eye=normalize(cameraPosition-carPos);
+        float fresnel=pow(1.-abs(eye.x),3.);
+        float bands=.5+.5*cos((carPos.z-eye.z*3.7)*5.546);
+        float shine=pow(bands,5.)*(.5+.5*sin(7.*eye.y));
+        diffuseColor.rgb=diffuseColor.rgb*(.74+.29*bands)+vec3(.50,.78,1.)*(.22*fresnel+.13*shine);
+        `,
+          )
+      }
+    }
     if (m instanceof T.Mesh && m.material.map === tint) {
       m.material.transparent = true
       m.material.opacity = 0.46

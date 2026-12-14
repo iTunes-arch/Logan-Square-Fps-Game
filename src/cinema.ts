@@ -1,0 +1,89 @@
+import * as T from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+
+// One composite pass applies edge-aware smoothing in display space,
+// a subtle highlight veil, cool shadows and a warm white shoulder.
+export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
+  const frame = new T.WebGLRenderTarget(1, 1, {
+    depthBuffer: true,
+    stencilBuffer: false,
+  })
+  frame.texture.colorSpace = T.SRGBColorSpace
+  const pixel = new T.Vector2()
+  const shader = new T.ShaderMaterial({
+    depthWrite: false,
+    depthTest: false,
+    uniforms: {
+      image: { value: frame.texture },
+      pixel: { value: pixel },
+      aa: { value: true },
+    },
+    vertexShader: `varying vec2 coord;
+  void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader: `varying vec2 coord;uniform sampler2D image;uniform vec2 pixel;uniform bool aa;
+   float luma(vec3 rgb){return dot(rgb,vec3(.299,.587,.114));}
+   vec3 readColor(vec2 uv){return sqrt(max(texture2D(image,uv).rgb,vec3(0.)));}
+   void main(){
+    vec3 c=readColor(coord);
+    vec3 nw=readColor(coord-pixel),ne=readColor(coord+pixel*vec2(1.,-1.));
+    vec3 sw=readColor(coord+pixel*vec2(-1.,1.)),se=readColor(coord+pixel);
+    float a=luma(nw),b=luma(ne),d=luma(sw),e=luma(se),m=luma(c);
+    float lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));
+    if(aa && hi-lo>max(.066,hi*.14)){
+      vec2 dir=vec2(d+e-a-b,a+d-b-e);
+      dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.036*(a+b+d+e)+.009),vec2(-5.),vec2(5.))*pixel;
+      vec3 nearTap=(readColor(coord-dir*.167)+readColor(coord+dir*.167))*.5;
+      vec3 wideTap=.5*nearTap+.25*(readColor(coord-dir*.5)+readColor(coord+dir*.5));
+      c=mix(c,(luma(wideTap)<lo||luma(wideTap)>hi)?nearTap:wideTap,.88);
+    }
+    vec3 glow=max(vec3(0.),(nw+ne+sw+se)*.25-.74);
+    c=c*1.105-.027+glow*.2;
+    float light=smoothstep(.09,.87,luma(c));
+    c+=mix(vec3(-.008,.009,.029),vec3(.036,.027,.009),light);
+    c=mix(vec3(luma(c)),c,1.10);
+    gl_FragColor=vec4(clamp(c,0.,1.),1.);
+   }`,
+  })
+  const quad = new FullScreenQuad(shader)
+  const dustGeo = new T.BufferGeometry(),
+    p = []
+  for (let i = 0; i < 650; i++)
+    p.push(
+      (Math.random() - 0.5) * 9,
+      Math.random() * 5.4,
+      -Math.random() * 34 + 1,
+    )
+  dustGeo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  const dust = new T.Points(
+    dustGeo,
+    new T.PointsMaterial({
+      size: 0.011,
+      color: 0xfff9d3,
+      transparent: true,
+      opacity: 0.43,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  scene.add(dust)
+  return {
+    begin(t: number, aa: boolean) {
+      dust.position.set(
+        Math.sin(t * 0.27) * 0.45,
+        0.21 * Math.sin(t * 0.53),
+        Math.cos(t * 0.32) * 0.47,
+      )
+      const { width, height } = renderer.domElement
+      frame.setSize(width, height)
+      pixel.set(1 / width, 1 / height)
+      shader.uniforms.aa.value = aa
+      renderer.setRenderTarget(frame)
+      renderer.clear()
+    },
+    finish() {
+      renderer.setRenderTarget(null)
+      renderer.clear()
+      quad.render(renderer)
+    },
+  }
+}

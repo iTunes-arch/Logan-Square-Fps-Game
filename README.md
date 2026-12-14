@@ -2,13 +2,26 @@
 
 [Play the browser build](https://itunes-arch.github.io/Logan-Square-Fps-Game/)
 
-An unofficial, fictional survival game set at the Kedzie end of Chicago’s Logan Square Blue Line station. Keep at least one of three survivors alive upstairs. Every cleared wave restores up to 25 health, recharges both projectors and sends another train.
+An unofficial, fictional survival game set at the Kedzie end of Chicago’s Logan Square Blue Line station. Keep at least one of three survivors alive upstairs. Every cleared wave restores up to 25 health, recharges all four projectors and sends another train.
 
 ## Controls
 
-Use WASD to move, Shift to sprint, mouse or arrows to look, left click or Space to fire, right click or Q for the sight, R to recharge, 1 and 2 to switch and P or Escape to pause. Keyboard and mouse are recommended. Settings include resolution, adaptive scaling, sensitivity and frame times.
+Use WASD to move, Shift to sprint, mouse or arrows to look, Space to jump, left click or F to fire, right click or Q for the sight, R to recharge, 1–4 to switch and P or Escape to pause. Keyboard and mouse are recommended. Settings include resolution, adaptive scaling, anti-aliasing, sensitivity and frame times.
+
+The three survivors stand on the street side of the mezzanine gates. Walk into any of six lanes to push the arm through one turn in either direction. Each lane rotates independently. The infected choose lanes and can break obstructions on their way upstairs.
+
+| Key | Projector | Effect |
+| --- | --- | --- |
+| 1 | Pulse | Rapid energy pulses |
+| 2 | Arc | Higher damage and magnification |
+| 3 | Relay | Lightning jumps to up to three additional enemies |
+| 4 | Rime | Expanding frost field slows nearby zombies for three seconds |
 
 ## Visual references and scope
+
+- [CTA station listing](https://www.transitchicago.com/travel-information/rail-station/?StopId=94) for the Milwaukee Avenue address. [Platform lights and arrival board](https://www.chicago-l.org/stations/images/Ohare/logansquare13.jpg) and [bench photo](https://www.chicago-l.org/stations/images/Ohare/logansquare14.jpg) informed the stairs and platform detailing. The board displays simulated service information.
+- [CTA 7000-series interior rendering](https://www.chicago-l.org/trains/gallery/images/7000/cta7000s_rendering_rev2017-Int01.jpg) for the hybrid seating, yellow grips, glass dividers and aisle markings. The street visible above the exits and the poster art are original generated textures.
+
 
 - [Chicago-L.org station history and photographs](https://www.chicago-l.org/stations/logan_sq2.html) and the [platform from Kedzie](https://www.chicago-l.org/stations/images/Ohare/logansquare15.jpg) informed the column-free island, stairs, mezzanine, lighting, brickwork, tactile strips and blue arch. The [wall signs](https://www.chicago-l.org/stations/images/Ohare/logansquare16.jpg) informed the wayfinding.
 - [7000-series specifications](https://www.chicago-l.org/trains/roster/7000.html) and the [7010 photo](https://www.chicago-l.org/trains/gallery/images/7000/cta7010-09_20210805a.jpg) informed the approximately 14.6 m car bodies, blue cab, steel ribbing, lamps and windows. The four-car train, track usage, spawn timing and doors are simplified for play.

@@ -1,3 +1,5 @@
+import canopyImage from './canopy.webp'
+import posters from './posters.webp'
 import { distress, concrete, timber, alloy, cladding, polish } from './finish'
 import * as T from 'three'
 import {
@@ -183,58 +185,80 @@ const route = texture(768, 246, (c, w, h) => {
     c.restore()
   })
 })
-const poster = texture(512, 720, (c, w, h) => {
-  grad(c, ['#ee5324', '#ffb851', '#171d3b'])
-  c.fillStyle = '#ffe2ac'
-  c.beginPath()
-  c.arc(270, 346, 178, 0, 7)
-  c.fill()
-  for (let i = 0; i < 34; i++) {
-    c.fillStyle = i % 2 ? '#192a46' : '#161931'
-    c.fillRect(rnd() * w, 305 + rnd() * 270, 20 + rnd() * 80, 480)
+const ads = [0, 1, 2].map(() =>
+  texture(512, 768, (c) => grad(c, ['#ffffff', '#007acc'])),
+)
+const poster = ads[0]
+const canopy = new T.TextureLoader().load(canopyImage)
+canopy.colorSpace = T.SRGBColorSpace
+const printed = new Image()
+printed.src = posters
+printed.onload = () => {
+  const w = printed.width / 3
+  ads.forEach((t, i) => {
+    const c = (t.image as HTMLCanvasElement).getContext('2d')!
+    c.drawImage(
+      printed,
+      w * i + 4,
+      4,
+      w - 8,
+      printed.height - 8,
+      0,
+      0,
+      512,
+      768,
+    )
+    t.needsUpdate = true
+  })
+}
+const granite = texture(256, 256, (c) => {
+  grad(c, ['#b3afa5', '#bcb3ae', '#928889'])
+  for (let i = 0; i < 16900; i++) {
+    c.fillStyle = rnd() > 0.5 ? '#fff6' : '#1d1e2977'
+    c.fillRect(rnd() * 256, rnd() * 256, 2, 2)
   }
-  c.fillStyle = 'white'
-  c.font = 'bold 86px Arial'
-  c.fillText('CHICAGO', 30, 111)
-  c.font = 'bold 27px Arial'
-  c.fillText('SEE THE CITY BY RAIL', 33, 667)
+  noise(c, 52)
 })
-const ads = [
-  texture(256, 384, (c, w, h) => {
-    grad(c, ['#011825', '#035999', '#d6f7ff'])
-    c.fillStyle = '#ffedd9'
-    c.beginPath()
-    c.arc(120, 145, 80, 0, 7)
-    c.fill()
-    c.fillStyle = '#086592'
-    c.beginPath()
-    c.moveTo(0, 270)
-    c.lineTo(111, 124)
-    c.lineTo(254, 270)
-    c.fill()
-    c.fillStyle = '#ffffff'
-    c.font = 'bold 42px Arial'
-    c.fillText('GO WEST', 20, 50)
-    c.fillStyle = '#162940'
-    c.font = 'bold 16px Arial'
-    c.fillText('Explore the mountains', 25, 349)
-    noise(c, 22)
-  }),
-  poster,
-  texture(256, 384, (c, w, h) => {
-    grad(c, ['#e5dbbc', '#b7b9a8'])
-    c.fillStyle = '#1f332f'
-    c.font = 'bold 54px Arial'
-    c.fillText('ART', 20, 64)
-    c.fillText('AFTER', 20, 118)
-    c.fillText('DARK.', 20, 172)
-    for (let j = 0; j < 8; j++) {
-      c.fillStyle = j % 2 ? '#153e32' : '#d5432b'
-      c.fillRect(j * 32, 185 + j * 15, 30, 148)
-    }
-    noise(c, 20)
-  }),
-]
+const amber = texture(768, 114, () => {})
+let lastBoard = ''
+
+const flicker = new T.MeshBasicMaterial({
+  map: texture(8, 8, (c) => grad(c, ['#fff', '#fff'])),
+  color: 0xdeefff,
+})
+export function environmentTick(t: number, phase: string, round: number) {
+  const pulse =
+    Math.pow(Math.max(0, Math.sin(1.74 * t)), 21) *
+    (0.5 + 0.5 * Math.sin(t * 21))
+  flicker.color.setRGB(
+    0.91 - 0.34 * pulse,
+    0.98 - 0.35 * pulse,
+    1 - 0.23 * pulse,
+  )
+  const msg =
+    phase === 'defend' ? 'DOORS OPEN' : phase === 'clear' ? 'DEPARTING' : 'DUE'
+  const content = round + msg
+  if (lastBoard === content) return
+  lastBoard = content
+  const c = (amber.image as HTMLCanvasElement).getContext('2d')!
+  c.fillStyle = '#110d0b'
+  c.fillRect(0, 0, 768, 114)
+  c.fillStyle = '#ffb039'
+  c.shadowColor = '#ff7d00'
+  c.shadowBlur = 9
+  c.font = 'bold 53px monospace'
+  c.fillText('1 Forest Park', 18, 53, 364)
+  c.fillText(msg, 407, 53, 346)
+  c.font = 'bold 39px monospace'
+  c.fillText('2  O’Hare               9 min', 20, 101, 724)
+  c.shadowBlur = 0
+  c.fillStyle = '#1c0c0099'
+  for (let x = 0; x < 768; x += 5) {
+    c.fillRect(x, 0, 1, 114)
+    c.fillRect(0, x, 768, 1)
+  }
+  amber.needsUpdate = true
+}
 const exit = label('↑  Exit   Kedzie Ave', '#0a1321', '#ffffff', 640, 112)
 const name = label('Logan Square', '#091420')
 const gates = label('Enter here for trains  ↓', '#142030')
@@ -257,7 +281,7 @@ export function station(scene: T.Scene) {
   })
   for (let i = 0; i < 5; i++) {
     const z = -2 - i * 5
-    halo(s, 0, 5.43, z, 7.1, 3.3, i % 2 ? 0x90dcff : 0xffd09a, 0.39)
+    halo(s, 0, 5.43, z, 7.1, 3.3, i % 2 ? 0x90dcff : 0xffe2be, 0.52)
     panel(s, spill, 0, 0.011, z, 3.6, 6, 0, -half)
   }
   for (let i = 0; i < 3; i++) halo(s, 0, 6.89, 9 + 4 * i, 9, 3, 0xffdfba, 0.38)
@@ -315,16 +339,16 @@ export function station(scene: T.Scene) {
     g.position.set(x, y, z)
     if (kind === 'ad') {
       box(g, dark, 0, 1.19, 0, 1.2, 1.72, 0.14)
-      panel(g, x > 0 ? ads[0] : poster, 0, 1.19, 0.075, 1.12, 1.62)
-      panel(g, route, 0, 1.19, -0.075, 1.12, 1.6, Math.PI)
+      panel(g, x > 0 ? ads[1] : poster, 0, 1.19, 0.075, 1.12, 1.62)
+      panel(g, ads[2], 0, 1.19, -0.075, 1.12, 1.6, Math.PI)
       for (const i of [-1, 1])
         box(g, silver, 0.51 * i, 0.22, 0, 0.07, 0.44, 0.13)
     } else if (kind === 'bin') {
-      rod(g, 0x384349, [0, 0, 0], [0, 1, 0], 0.33)
+      rod(g, 0x747d82, [0, 0, 0], [0, 1, 0], 0.33)
       for (let i = 0; i < 16; i++)
         box(
           g,
-          dark,
+          0xe1e5e2,
           Math.cos(i * 0.393) * 0.33,
           0.45,
           Math.sin(i * 0.393) * 0.33,
@@ -332,6 +356,8 @@ export function station(scene: T.Scene) {
           0.86,
           0.04,
         )
+      for (const y of [0.09, 0.19, 0.72, 0.86])
+        rod(g, 0xf6f4ea, [0, y, 0], [0, y + 0.03, 0], 0.355)
       rod(g, silver, [0, 0.9, 0], [0, 0.99, 0], 0.355)
       rod(g, dark, [0, 0.998, 0], [0, 1.01, 0], 0.265)
     } else if (kind === 'pane') {
@@ -472,7 +498,16 @@ export function station(scene: T.Scene) {
     if (i < 4 && i >= 0) {
       box(s, 0xb7ced8, 0, 6.16, z, 4.6, 0.25, 6.8)
       for (let j = 0; j < 6; j++) {
-        box(s, 0xfbffff, 0, 5.813, z - 2.83 + j * 1.133, 4.32, 0.124, 0.94)
+        box(
+          s,
+          j === 3 ? flicker : 0xfbffff,
+          0,
+          5.813,
+          z - 2.83 + j * 1.133,
+          4.32,
+          0.124,
+          0.94,
+        )
         box(s, 0x8f9da6, 0, 5.86, z - 3.4 + j * 1.133, 4.61, 0.235, 0.18)
       }
     } else if (i >= 4) {
@@ -528,6 +563,30 @@ export function station(scene: T.Scene) {
     for (const k of [-1, 1]) {
       panel(s, p, 0, y + 0.07, z + 0.09 * k, 3.65, 0.65, k === 1 ? 0 : Math.PI)
       box(s, blue, 0, y - 0.318, z + k * 0.09, 3.65, 0.105, 0.02)
+    }
+  }
+  // Freestanding speckled benches and suspended double-row arrival display.
+  for (const [x, z] of [
+    [-1.87, -12.25],
+    [1.89, -20.1],
+    [0, -42],
+  ]) {
+    box(s, granite, x, 0.48, z, 0.72, 0.13, 2.53)
+    box(s, granite, x + Math.sign(x || 1) * 0.295, 0.77, z, 0.124, 0.61, 2.53)
+    for (const d of [-0.87, 0.87])
+      box(s, granite, x, 0.204, z + d, 0.47, 0.42, 0.165)
+    panel(s, shade, x, 0.025, z, 1.8, 4.5, 0, -half)
+    obstacle(x, 0.52, z, 0.72, 1.06, 2.53)
+  }
+  for (const k of [-1, 1])
+    box(s, steel, k * 0.99, 4.99, -12, 0.041, 1.36, 0.041)
+  box(s, 0x060909, 0, 4.21, -12, 2.86, 0.51, 0.178)
+  panel(s, amber, 0, 4.21, -11.905, 2.74, 0.433)
+  for (const z of [-7.45, -16.48, -25.51]) {
+    for (const k of [-1, 1]) {
+      box(s, steel, 4.55 * k, 5.682, z, 3.08, 0.116, 0.27)
+      box(s, white, 4.55 * k, 5.61, z, 2.95, 0.046, 0.193)
+      halo(s, 4.55 * k, 5.48, z, 5.4, 1.6, 0x9ddfff, 0.66)
     }
   }
   suspended(3.43, -12, name)
@@ -614,25 +673,12 @@ export function station(scene: T.Scene) {
     box(s, dark, x, 5.05, 15.55, 0.39, 0.095, 1.46)
     box(s, alloy, x, 4.5, 14.83, 0.32, 0.926, 0.049)
     box(s, dark, x, 4.876, 14.79, 0.26, 0.2, 0.06)
-    box(s, 0x43ffaf, x, 4.881, 14.755, 0.157, 0.041, 0.034)
     box(s, 0x475158, x, 5.143, 15.17, 0.255, 0.12, 0.264).rotation.x = 0.16
     box(s, 0x43ffaf, x, 5.214, 15.17, 0.195, 0.017, 0.202).rotation.x = 0.16
     for (let j = 0; j < 6; j++)
       box(s, 0x233047, x, 4.167 + j * 0.037, 14.799, 0.245, 0.013, 0.01)
     rod(s, dark, [x + 0.16, 4.7, 15.55], [x + 0.27, 4.7, 15.55], 0.154)
     box(s, dark, x, 4.044, 15.55, 0.42, 0.094, 1.51)
-    for (let j = 0; j < 3; j++)
-      rod(
-        s,
-        silver,
-        [x, 4.7, 15.55],
-        [
-          x + 0.77,
-          4.7 + 0.37 * Math.cos(j * 2.094),
-          15.55 + 0.37 * Math.sin(j * 2.094),
-        ],
-        0.036,
-      )
     obstacle(x, 4.6, 15.55, 0.43, 1.2, 1.51)
   }
   box(s, dark, 0, 6.53, 15.5, 4, 0.74, 0.26)
@@ -655,6 +701,53 @@ export function station(scene: T.Scene) {
   prop(2.35, 0, -13, 'ad')
   prop(-1.6, 0, -22, 'wood')
   prop(-2.2, 0, -1, 'bin')
+  for (const k of [-1, 1]) {
+    // Accent handrails and stair marker bands
+    rod(s, 0xf03722, [2.2 * k, 1.145, 0], [2.2 * k, 5.145, 8], 0.031)
+    for (let i = 0; i < 24; i++) {
+      box(
+        s,
+        0xee3623,
+        1.96 * k,
+        (i + 1) / 6 + 0.007,
+        (i + 0.5) / 3,
+        0.25,
+        0.012,
+        0.318,
+      )
+    }
+  }
+  const address = label(
+    '2620 N Milwaukee Ave   •   Chicago',
+    '#0e2439',
+    '#f0faff',
+    704,
+    78,
+  )
+  panel(s, address, 0, 5.016, 21.234, 3.9, 0.42, Math.PI)
+  for (const k of [-1, 1]) {
+    // Glazed ticket booth detailing and red wayfinding accents.
+    for (let i = 0; i < 7; i++) {
+      box(s, 0xbcc7cb, k * 5.68, 4.17 + i * 0.11, 14.338, 1.667, 0.023, 0.041)
+    }
+    box(s, 0xe63227, k * 5.68, 5.26, 14.28, 1.64, 0.075, 0.034)
+    box(s, 0x243544, k * 5.68, 5.12, 14.221, 1.74, 0.061, 0.356)
+    panel(
+      s,
+      label('Customer Assistance', '#0b1f30', '#ffffff', 560, 91),
+      k * 5.68,
+      5.84,
+      14.28,
+      1.38,
+      0.217,
+      Math.PI,
+    )
+    box(s, 0xbb1c15, 6.48 * k, 5.26, 17.2, 0.21, 1.4, 0.61)
+    for (let i = 0; i < 5; i++) {
+      box(s, 0xd9180b, k * 4.18, 4.014, 10.44 + i * 0.519, 0.174, 0.015, 0.38)
+    }
+    halo(s, k * 4.19, 6.19, 19.92, 6.7, 4.6, 0xccedff, 0.28)
+  }
   const closed = label('PLATFORM CLOSED', '#271815', '#ffd886', 512, 72)
   for (let j = -3; j <= 3; j++) {
     box(s, 0xfad372, j * 1.03, 0.63, -36.34, 0.06, 1.25, 0.06)
@@ -700,16 +793,35 @@ export function station(scene: T.Scene) {
   for (let j = 0; j < 2; j++) {
     const x = (j ? 1 : -1) * 4.2
     box(s, dark, x, 5.45, 20.94, 2.56, 2.9, 0.21)
-    panel(s, glass, x, 5.56, 20.82, 2.38, 2.7, Math.PI)
-    for (let i = 0; i < 11; i++)
-      box(s, 0xb0a99a, x, 4 + i * 0.175, 18.7 + i * 0.2, 2.4, 0.16, 0.205)
+    panel(s, canopy, x, 5.51, 20.82, 2.42, 2.64, Math.PI)
+    for (let i = 0; i < 7; i++) {
+      box(s, granite, x, 4 + i * 0.118, 18.79 + i * 0.295, 2.39, 0.17, 0.308)
+      box(s, white, x, 4.083 + i * 0.118, 18.66 + i * 0.295, 2.32, 0.015, 0.045)
+    }
     for (let k of [-1, 1]) {
-      box(s, steel, x + 1.23 * k, 4.87, 19.84, 0.1, 1.8, 2.44)
-      rod(s, silver, [x + k * 1.1, 5, 18.5], [x + k * 1.1, 6.72, 20.72], 0.04)
+      box(s, cladding, x + 1.23 * k, 4.72, 19.84, 0.1, 1.49, 2.44)
+      for (let j = 0; j < 5; j++)
+        box(
+          s,
+          silver,
+          x + 1.1 * k,
+          4.55 + 0.115 * j,
+          18.68 + j * 0.47,
+          0.042,
+          1.06,
+          0.042,
+        )
+      rod(
+        s,
+        0xef2922,
+        [x + k * 1.1, 5, 18.5],
+        [x + k * 1.1, 5.75, 20.72],
+        0.038,
+      )
     }
     obstacle(x, 5, 19.95, 2.69, 2.48, 2.55)
     panel(s, exit, x, 6.62, 20.73, 2.33, 0.39, Math.PI)
-    halo(s, x, 6.37, 20.26, 4.1, 3.3, 0x84cfff, 0.86)
+    halo(s, x, 6.37, 20.26, 4.1, 3.3, 0xfce9c3, 0.35)
   }
   for (const p of props) {
     const m = panel(p.group, shade, 0, 0.021, 0, 2.35, 1.35, 0, -half)

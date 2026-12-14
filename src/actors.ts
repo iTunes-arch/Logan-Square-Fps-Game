@@ -208,6 +208,14 @@ export function crowd(scene: T.Scene, people: T.Group[]) {
         let row = groups.get(geo)
         if (!row) {
           const batch = new T.InstancedMesh(geo, m.material, people.length * 2)
+          if (m.material instanceof T.MeshLambertMaterial)
+            geo.setAttribute(
+              'expression',
+              new T.InstancedBufferAttribute(
+                new Float32Array(people.length * 8),
+                4,
+              ).setUsage(T.DynamicDrawUsage),
+            )
           batch.frustumCulled = false
           batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
           scene.add(batch)
@@ -232,12 +240,27 @@ export function crowd(scene: T.Scene, people: T.Group[]) {
       bounds.radius = 2
       if (!visibility.intersectsSphere(bounds)) continue
       root.updateMatrixWorld()
-      for (const { m, batch } of parts)
+      for (const { m, batch } of parts) {
+        const pose = batch.geometry.getAttribute('expression')
+        const { jaw, brow, squeeze, frost } = root.userData
+        if (pose)
+          pose.setXYZW(
+            batch.count,
+            jaw || 0,
+            brow || 0,
+            squeeze || 0,
+            (batch.geometry.userData.face ? 1 : 0.1) * (frost ? -1 : 1),
+          )
         batch.setMatrixAt(batch.count++, m.matrixWorld)
+      }
     }
     for (const { batch } of groups.values()) {
       batch.visible = batch.count > 0
-      if (batch.visible) batch.instanceMatrix.needsUpdate = true
+      if (batch.visible) {
+        batch.instanceMatrix.needsUpdate = true
+        const pose = batch.geometry.getAttribute('expression')
+        if (pose) pose.needsUpdate = true
+      }
     }
   }
 }

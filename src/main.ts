@@ -1,3 +1,8 @@
+import { cinema } from './cinema'
+import { environmentTick } from './station'
+import { updateReflections } from './finish'
+import { arsenal, emitter, energyFX } from './energy'
+import { makeGates, gateZ, laneX } from './gates'
 import { portraits } from './people'
 import './style.css'
 import * as T from 'three'
@@ -18,14 +23,24 @@ const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(64, 1, 0.04, 165),
   view = new T.PerspectiveCamera(62, 1, 0.01, 3)
 render.autoClear = false
+const pass = cinema(render, scene)
 scene.background = new T.Color(0x071625)
-scene.fog = new T.FogExp2(0x102437, 0.03)
+scene.fog = new T.FogExp2(0x365575, 0.029)
 cam.rotation.order = 'YXZ'
 lightCrowd(scene)
 station(scene)
+const gates = makeGates(scene, () => {
+  fx(920, 720, 0.095, 0.044)
+  fx(380, 130, 0.13, 0.13, true, 0.14)
+})
+const walker = { gate: -1 }
+let vy = 0,
+  onFloor = true,
+  landing = 0
 buildTrain()
 scene.add(train)
-const guns = [blaster(0), blaster(1)]
+const energy = energyFX(scene)
+const guns = [blaster(0), blaster(1), emitter(2), emitter(3)]
 hands.add(...guns.map((b) => b.g))
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -46,7 +61,7 @@ function resize() {
 }
 type State = 'title' | 'play' | 'pause' | 'end'
 let mode: State = 'title'
-const settings = ['quality', 'adaptive', 'metrics', 'sensitivity']
+const settings = ['quality', 'adaptive', 'metrics', 'sensitivity', 'smooth']
 for (const id of settings) {
   const node = input(id),
     saved = localStorage.getItem(id)
@@ -135,9 +150,9 @@ el('close').onclick = () => dialog('')
 const survivors = [-1, 0, 1].map((i) => {
   const g = person(i + 5)
   scene.add(g)
-  g.position.set(i * 1.36, 4, 14.18)
+  g.position.set(i * 1.85, 4, 17.93 + Math.abs(i) * 0.29)
   g.rotation.y = Math.PI
-  return { g, hp: 100 }
+  return { g, hp: 100, fear: 0 }
 })
 const extras = [
   [1.29, -3.36],
@@ -162,6 +177,9 @@ const pool = Array.from({ length: 20 }, (_, i) => {
     phase: 0,
     hp: 0,
     speed: 0,
+    gate: -1,
+    passage: 0,
+    winter: 0,
     spawn: 0,
     hurt: 0,
     cool: 0,
@@ -234,7 +252,7 @@ let yaw = 0,
   hit = 0,
   notice = 0
 let phase: 'inbound' | 'defend' | 'clear' = 'inbound'
-const caps = [30, 14],
+const caps = arsenal.map((a) => a.capacity),
   ammo = [...caps]
 let best = Number(localStorage.getItem('round') || 0)
 function banner(s: string, t = 2) {
@@ -269,6 +287,9 @@ function spawn() {
       (0.24 + rnd() * 0.72) *
       (Math.floor(i / 4) % 2 ? 1 : -1)
     e.target = i % 3
+    e.gate = -1
+    e.passage = e.target * 2 + (Math.floor(i / 3) % 2)
+    e.winter = 0
     e.phase = i
     e.cool = 0.7
     e.hurt = 0
@@ -280,12 +301,17 @@ function spawn() {
   })
 }
 function reset() {
+  energy.tick(1)
+  walker.gate = -1
+  gates.reset()
+  vy = landing = 0
+  onFloor = true
   hp = 100
   kills = 0
   round = 0
   weapon = 0
   shot = kick = reload = aim = damage = hit = move = 0
-  ammo.splice(0, 2, ...caps)
+  ammo.splice(0, caps.length, ...caps)
   player.set(0, 1.35, 2.7)
   yaw = -0.15
   pitch = -0.18
@@ -295,6 +321,8 @@ function reset() {
   }
   for (const s of survivors) {
     s.hp = 100
+    s.fear = 0
+    s.g.userData.stress = 0
     s.g.visible = true
   }
   for (const p of props) {
@@ -353,7 +381,7 @@ function change(state: State) {
       : 'SHIFT<br>OVER'
   el('desc').innerHTML =
     title || paused
-      ? 'Hold the stairs. Protect the survivors<br>at the turnstiles.'
+      ? 'Hold the stairs. Protect the survivors<br>behind the turnstiles.'
       : hp <= 0
         ? 'You were overrun.'
         : 'The survivors were lost.'
@@ -382,7 +410,10 @@ window.onmousemove = (e) => {
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onmousedown = (e) => {
   if (mode === 'play') {
-    if (e.button === 0) fire = true
+    if (e.button === 0) {
+      if (!fire && shot <= 0 && reload <= 0) shoot()
+      fire = true
+    }
     if (e.button === 2) right = true
   }
 }
@@ -398,6 +429,7 @@ function recharge() {
   }
 }
 window.onkeydown = (e) => {
+  if (e.code === 'Space' && mode === 'play') e.preventDefault()
   if (e.repeat) return
   if (e.code === 'Escape' && !el('panel').hidden) {
     dialog('')
@@ -408,23 +440,50 @@ window.onkeydown = (e) => {
     return
   }
   keys.add(e.code)
+  if (e.code === 'Space') {
+    e.preventDefault()
+    if (onFloor) {
+      vy = 6.85
+      onFloor = false
+      fx(150, 68, 0.17, 0.14, true)
+    }
+  }
   if (['Escape', 'KeyP'].includes(e.code)) change('pause')
   if (e.code === 'KeyR') recharge()
-  if (['Digit1', 'Digit2'].includes(e.code)) {
-    weapon = e.code === 'Digit1' ? 0 : 1
+  if (/^Digit[1-4]$/.test(e.code)) {
+    weapon = Number(e.code.slice(-1)) - 1
+    banner(arsenal[weapon].name, 0.82)
     reload = 0
     shot = 0.17
     fx(380, 160, 0.15, 0.12)
   }
 }
 window.onkeyup = (e) => keys.delete(e.code)
+// Solid footprint for the stair boundaries, gate pedestals and props.
+// A jump can clear a low bin. Descending onto it leaves a stable landing.
+function footprint(x: number, z: number) {
+  let height = surface(z)
+  function check(b: T.Box3) {
+    if (
+      x > b.min.x - 0.218 &&
+      x < b.max.x + 0.218 &&
+      z > b.min.z - 0.218 &&
+      z < b.max.z + 0.218
+    )
+      height = Math.max(height, b.max.y)
+  }
+  for (const b of walls) check(b)
+  for (const p of props) if (p.hp > 0) check(p.hit)
+  return height
+}
 function blocked(x: number, z: number) {
   if (z < -36 || z > 21 || Math.abs(x) > (z >= 8 ? 6.2 : z > 0 ? 1.86 : 3.15))
     return true
-  const pt = v(x, surface(z) + 0.72, z)
+
+  const h = footprint(x, z)
   return (
-    walls.some((b) => b.distanceToPoint(pt) < 0.24) ||
-    props.some((p) => p.hp > 0 && p.hit.distanceToPoint(pt) < 0.24)
+    h > Math.max(player.y + 0.02, surface(z) + 0.001) ||
+    !gates.pass(player, v(x, player.y, z), walker)
   )
 }
 function walk(dt: number) {
@@ -440,16 +499,49 @@ function walk(dt: number) {
   const dist = dt * (keys.has('ShiftLeft') ? 6.45 : 4.21) * (1 - 0.51 * aim)
   if (!blocked(player.x + vec.x * dist, player.z)) player.x += vec.x * dist
   if (!blocked(player.x, player.z + vec.z * dist)) player.z += vec.z * dist
-  player.y = surface(player.z)
-  move += vec.length() * dist * 2.75
+  const ground = footprint(player.x, player.z)
+  if (onFloor && player.y - ground > 0.24) onFloor = false
+  if (!onFloor) {
+    player.y += vy * dt - 10 * dt * dt
+    vy -= 20 * dt
+    const nearSign =
+      Math.abs(player.x) < 2.08 &&
+      (Math.abs(player.z + 12) < 0.25 || Math.abs(player.z + 23) < 0.25)
+    const roof = nearSign
+      ? 1.21
+      : player.z < 0
+        ? 3.78
+        : player.z < 6
+          ? 5.12
+          : 5.31
+    if (player.y > roof) {
+      player.y = roof
+      vy = Math.min(0, vy)
+    }
+    if (player.y <= ground) {
+      landing = Math.min(0.105, Math.abs(vy) * 0.015)
+      vy = 0
+      onFloor = true
+      fx(210, 54, 0.24, 0.27, true)
+    }
+  }
+  if (onFloor) {
+    player.y = ground
+    move += vec.length() * dist * 2.75
+  }
+  landing *= Math.exp(-12 * dt)
   if (Math.floor(move / Math.PI) !== lastFoot) {
     lastFoot = Math.floor(move / Math.PI)
     fx(310, 90, 0.17, 0.21, true)
   }
   cam.position.copy(player)
-  cam.position.y += 1.59 + Math.sin(move) * 0.03
+  cam.position.y += 1.59 + Math.sin(move) * 0.03 - landing
+  if (Math.abs(player.x) < 2.25 && Math.abs(player.z - gateZ) < 1.1) {
+    const clear = 5.98 + Math.max(0, Math.abs(player.z - gateZ) - 0.26) * 1.2
+    cam.position.y = Math.min(cam.position.y, clear)
+  }
   cam.rotation.set(pitch + kick * 0.011, yaw, 0, 'YXZ')
-  cam.fov = 68 - (weapon ? 26 : 17) * aim
+  cam.fov = 68 - arsenal[weapon].zoom * aim
   cam.updateProjectionMatrix()
 }
 function shoot() {
@@ -458,11 +550,17 @@ function shoot() {
     return
   }
   ammo[weapon]--
-  shot = weapon ? 0.31 : 0.116
+  shot = arsenal[weapon].delay
+  flash.material.color.setHex(arsenal[weapon].color)
   kick = 1
-  fx(190, 31, 0.24, 0.45)
-  fx(5600, 280, 0.24, 0.44, true)
-  fx(1400, 135, 0.42, 0.15, true, 0.058)
+  if (weapon > 1) {
+    fx(weapon === 2 ? 150 : 1770, weapon === 2 ? 1860 : 118, 0.52, 0.25)
+    fx(3900, 450, 0.56, 0.35, true)
+  } else {
+    fx(190, 31, 0.24, 0.45)
+    fx(5600, 280, 0.24, 0.44, true)
+    fx(1400, 135, 0.42, 0.15, true, 0.058)
+  }
   ray.origin.copy(cam.position)
   cam.getWorldDirection(ray.direction)
   let distance = 75,
@@ -511,24 +609,53 @@ function shoot() {
     }
   }
   ray.at(distance, point)
-  if (enemy) {
-    enemy.hp -= weapon ? 4 : 1
-    enemy.hurt = 0.12
+  const spec = arsenal[weapon]
+  function hurt(e: (typeof pool)[number], amount: number, p: T.Vector3) {
+    e.hp -= amount
+    e.hurt = 0.12
     hit = 0.13
-    burst(point, 6, 0xae382b)
-    if (enemy.hp <= 0) {
+    if (weapon === 3) e.winter = 3.1
+    burst(p, 6, weapon < 2 ? 0xae382b : spec.color)
+    if (e.hp <= 0) {
       kills++
-      enemy.fall = 0.64
+      e.fall = 0.64
       fx(150, 62, 0.38, 0.2)
     }
-  } else if (prop) {
-    prop.hp -= weapon ? 3 : 1
+  }
+  if (enemy) hurt(enemy, spec.power, point)
+  if (prop) {
+    prop.hp -= Math.min(3, spec.power)
     burst(point, prop.hp <= 0 ? 26 : 7, prop.glass ? 0xb1e5ff : 0xc79053)
     if (prop.hp <= 0) {
       prop.group.visible = false
       fx(prop.glass ? 12000 : 2200, 400, 0.63, 0.43, true)
     }
-  } else if (distance < 75) burst(point, 4, 0xebcc88)
+  } else if (!enemy && distance < 75) burst(point, 4, 0xebcc88)
+  if (weapon >= 2) {
+    energy.start(weapon, point)
+    const start = v(0.18 * (1 - aim), -0.14, -0.69)
+      .applyQuaternion(cam.quaternion)
+      .add(cam.position)
+    energy.link(start, point)
+    const targets = pool.filter((e) => e !== enemy && e.hp > 0 && e.g.visible)
+    let from = point
+    const jumps = weapon === 2 ? 3 : targets.length
+    for (let i = 0; i < jumps && targets.length; i++) {
+      targets.sort(
+        (a, b) =>
+          a.g.position.distanceToSquared(from) -
+          b.g.position.distanceToSquared(from),
+      )
+      const next = targets.shift()!,
+        to = next.g.position.clone().add(v(0, 1, 0))
+      if (to.distanceTo(from) > (weapon === 2 ? 4.5 : 3.6)) continue
+      hurt(next, weapon === 2 ? 2 : 1, to)
+      if (weapon === 2) {
+        energy.link(from, to)
+        from = to
+      }
+    }
+  }
 }
 function updateWave(dt: number) {
   timer += dt
@@ -559,15 +686,25 @@ function updateWave(dt: number) {
         change('end')
         return
       }
-      const close = p.distanceTo(player) < 1.23
+      e.winter = Math.max(0, e.winter - dt)
+      const close =
+        p.distanceTo(player) < 1.23 && (player.z - gateZ) * (p.z - gateZ) >= 0
       const goal = close ? player : survivor.g.position
-      const targetX = p.z < -2 ? e.lane : p.z < 10 ? e.lane : goal.x
+      const passage = laneX(e.passage)
       const dest =
-        p.x > 3.15
+        p.x > 3.15 && p.z < 0
           ? v(2.9, 0, p.z)
           : close
             ? player
-            : v(targetX, 0, p.z < -3 ? p.z + 0.42 : goal.z)
+            : p.z < -3
+              ? v(e.lane, 0, p.z + 0.42)
+              : p.z < 8.25
+                ? v(e.lane, 0, 8.5)
+                : p.z < 13.7
+                  ? v(passage, 0, 13.9)
+                  : p.z < 16.65
+                    ? v(passage, 0, 16.92)
+                    : goal
       const delta = dest.clone().sub(p)
       delta.y = 0
       const facing = Math.atan2(delta.x, delta.z) - e.g.rotation.y
@@ -577,13 +714,18 @@ function updateWave(dt: number) {
       e.cool -= dt
       const attacking = p.distanceTo(goal) < 1.14
       if (!attacking && e.hurt <= 0) {
-        const step = delta.normalize().multiplyScalar(dt * e.speed)
+        const step = delta
+          .normalize()
+          .multiplyScalar(dt * e.speed * (e.winter > 0 ? 0.24 : 1))
         for (const other of pool) {
           if (other === e || !other.g.visible || other.hp <= 0) continue
           const offset = p.clone().sub(other.g.position)
           const gap = offset.length()
           if (gap < 0.54 && gap > 0.001)
             step.x += (offset.x / gap) * (0.54 - gap) * dt * 5
+        }
+        if (p.z > 13.55 && p.z < 16.65 && !close) {
+          step.x = T.MathUtils.clamp(passage - p.x, -dt * 2.5, dt * 2.5)
         }
         const next = p.clone().add(step)
         next.y = surface(next.z) + 0.68
@@ -597,7 +739,10 @@ function updateWave(dt: number) {
             burst(next, 9, 0xa99579)
             if (cover.hp <= 0) cover.group.visible = false
           }
-        } else p.add(step)
+        } else if (gates.pass(p, next, e)) {
+          if (!walls.some((b) => b.distanceToPoint(next) < 0.19)) p.add(step)
+          else p.x += step.x
+        }
         p.y = surface(p.z)
       } else if (attacking && e.cool <= 0) {
         e.cool = 0.89
@@ -606,6 +751,7 @@ function updateWave(dt: number) {
           hp = Math.max(0, hp - 12)
           damage = 1
         } else {
+          survivor.fear = 1
           survivor.hp = Math.max(0, survivor.hp - 10)
           survivor.g.visible = !!survivor.hp
           banner(survivor.hp ? 'SURVIVORS UNDER ATTACK' : 'SURVIVOR LOST', 1.1)
@@ -615,12 +761,14 @@ function updateWave(dt: number) {
           return
         }
       }
-      e.phase += dt * e.speed * (attacking ? 7 : 4.4)
+      e.phase +=
+        dt * e.speed * (e.winter > 0 ? 0.24 : 1) * (attacking ? 7 : 4.4)
       animate(
         e.g,
         e.phase,
         attacking ? Math.max(0, Math.sin((e.cool - 0.46) * 7.2)) : 0,
       )
+      e.g.userData.frost = e.winter > 0 ? 1 : 0
       if (e.hurt > 0) {
         e.g.children[0].rotation.x -= e.hurt * 2.2
         e.g.children[0].children[1].rotation.z += e.hurt * 1.7
@@ -630,7 +778,7 @@ function updateWave(dt: number) {
       phase = 'clear'
       timer = 0
       hp = Math.min(100, hp + 25)
-      ammo.splice(0, 2, ...caps)
+      ammo.splice(0, caps.length, ...caps)
       reload = 0
       banner('WAVE CLEAR   /   +25 HEALTH', 3)
       fx(485, 970, 0.65, 0.17)
@@ -639,6 +787,8 @@ function updateWave(dt: number) {
   }
 }
 function play(dt: number) {
+  gates.tick(dt)
+  energy.tick(dt)
   shot -= dt
   hit -= dt
   damage = Math.max(0, damage - dt * 1.9)
@@ -656,9 +806,14 @@ function play(dt: number) {
   walk(dt)
   updateWave(dt)
   if (mode !== 'play') return
-  if ((fire || keys.has('Space')) && shot <= 0 && reload <= 0) shoot()
+  if ((fire || keys.has('KeyF')) && shot <= 0 && reload <= 0) shoot()
   for (const [i, s] of survivors.entries()) {
-    idle(s.g, time + i * 3)
+    s.fear = Math.max(0, s.fear - dt * 0.55)
+    const threat = pool.some(
+      (e) =>
+        e.hp > 0 && e.g.visible && e.g.position.distanceTo(s.g.position) < 4.5,
+    )
+    idle(s.g, time + i * 3, Math.max(s.fear, threat ? 0.76 : 0.03))
     s.g.rotation.y = Math.PI + Math.sin(time * 1.6 + i * 3) * 0.13
   }
   const waist = 1 - aim,
@@ -711,7 +866,7 @@ function play(dt: number) {
   update('health', '+ <strong>' + hp + '</strong>')
   update(
     'ammo',
-    (weapon ? 'ARC 02' : 'PULSE 01') +
+    arsenal[weapon].name +
       ' &nbsp; ' +
       (reload > 0
         ? 'CHARGING'
@@ -728,8 +883,9 @@ function tick(now: number) {
   if (mode === 'pause' || mode === 'end') {
     if (!redraw) return
     redraw = false
-    render.clear()
+    pass.begin(time, input('smooth').checked)
     render.render(scene, cam)
+    pass.finish()
     return
   }
   const dt = Math.min(ms * 0.001, 0.06)
@@ -741,9 +897,12 @@ function tick(now: number) {
     cam.updateProjectionMatrix()
     extras.forEach((g, i) => animate(g, time * 1.5 + i * 2))
   } else play(dt)
+  gates.draw()
   updatePieces()
+  environmentTick(time, phase, round)
+  updateReflections(train.position.z, time)
   updateCrowd(cam)
-  render.clear()
+  pass.begin(time, input('smooth').checked)
   render.render(scene, cam)
   if (mode === 'play') {
     const calls = render.info.render.calls,
@@ -763,7 +922,7 @@ function tick(now: number) {
         ' ms · P95 ' +
         Math.round(sorted[Math.floor(0.95 * sorted.length)]) +
         ' ms · ' +
-        (calls + render.info.render.calls) +
+        (calls + render.info.render.calls + 1) +
         ' calls · ' +
         Math.round(triangles / 1000) +
         'k tris · ' +
@@ -782,6 +941,7 @@ function tick(now: number) {
       }
     }
   }
+  pass.finish()
 }
 portraits
   .then(() => requestAnimationFrame(tick))

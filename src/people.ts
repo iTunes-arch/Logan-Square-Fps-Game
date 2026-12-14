@@ -40,6 +40,25 @@ const cloth = new T.MeshLambertMaterial({ map: atlas, vertexColors: true })
 // Overhead light pools change the character tint and rim as each walks
 // through the coffered bays. No screen-space pass or real-time shadow map.
 cloth.onBeforeCompile = (shader) => {
+  // Each visible face has an independent jaw, brow and eye squeeze.
+  shader.vertexShader =
+    'attribute vec4 expression;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+ #include <begin_vertex>
+ if(abs(expression.w)>0.5){
+   float front=smoothstep(.014,.077,position.z);
+   float chin=(1.-smoothstep(.054,.107,position.y))*front;
+   transformed.y-=chin*expression.x*.028;
+   transformed.z+=chin*expression.x*.007;
+   float brow=smoothstep(.17,.19,position.y)*(1.-smoothstep(.193,.224,position.y))*front;
+   transformed.y+=brow*expression.y*(.012-.11*abs(position.x));
+   float lids=(1.-smoothstep(.012,.038,abs(position.y-.174)))*front;
+   transformed.y+=lids*(.174-position.y)*expression.z*.91;
+ }
+ `,
+    )
   shader.vertexShader = shader.vertexShader.replace(
     '#include <project_vertex>',
     `
@@ -54,6 +73,8 @@ cloth.onBeforeCompile = (shader) => {
  float rim=1.-abs(dot(normalize(transformedNormal),normalize(mvPosition.xyz)));
  vColor.rgb*=mix(vec3(.61,.79,1.08),vec3(1.53,1.31,1.09),warm);
  vColor.rgb+=vec3(.29,.73,1.)*rim*rim*rim;
+ if(expression.w<0.)vColor.rgb=mix(vColor.rgb,vec3(.1,2.4,4.),.58);
+
  `,
   )
 }
@@ -261,7 +282,9 @@ function head(style: number, enemy: boolean) {
         0x241d1c,
       )
   }
-  return h.finish()
+  const m = h.finish()
+  m.geometry.userData.face = true
+  return m
 }
 function body(style: number, enemy: boolean) {
   const s = new Sculpt(),
@@ -475,6 +498,7 @@ function body(style: number, enemy: boolean) {
     arm.add(elbow)
   }
   panel(root, shade, 0, 0.028, 0, 1.64, 1.28, 0, -half)
+  panel(root, shade, 0, 0.026, 0, 0.79, 1.44, 0, -half)
   root.userData = { style, enemy }
   return root
 }
@@ -482,12 +506,31 @@ const models = Array.from({ length: 7 }, (_, i) => body(i % 4, i < 4))
 export function person(i: number) {
   return models[i > 3 ? 4 + ((i - 5) % 3) : i].clone()
 }
+function groundShade(g: T.Group) {
+  const cast = g.children[6]
+  const z = g.position.z
+  cast.rotation.y = -g.rotation.y
+  const stairs = z > 0 && z < 8
+  cast.rotation.x = -half - (stairs ? 0.464 : 0)
+  const offset = z > 10 ? -0.43 : 0.34 * Math.sin((z + 2) * 1.256)
+  cast.scale.y = 1.21 + Math.abs(offset) * 2
+  cast.position.set(
+    -Math.sin(g.rotation.y) * offset,
+    stairs ? 0.115 + offset * 0.5 : 0.022,
+    Math.cos(g.rotation.y) * offset,
+  )
+  cast.visible = Math.abs(g.rotation.x) < 0.2
+}
 export function animate(g: T.Group, phase: number, strike = 0) {
   const [torso, l, a, r, b, shadow] = g.children,
     skull = torso.children[1]
+  groundShade(g)
   shadow.rotation.y = -g.rotation.y
   shadow.rotation.x = -half - (g.position.z > 0 && g.position.z < 8 ? 0.464 : 0)
   shadow.position.y = g.position.z > 0 && g.position.z < 8 ? 0.118 : 0.032
+  g.userData.jaw = 0.25 * Math.sin(phase * 1.56) + strike * 0.88
+  g.userData.brow = -0.8 + 0.34 * Math.sin(phase * 0.71)
+  g.userData.squeeze = 0.24 * Math.max(0, Math.cos(phase))
   const sway = Math.cos(phase),
     step = Math.sin(phase),
     style = g.userData.style
@@ -523,7 +566,18 @@ export function animate(g: T.Group, phase: number, strike = 0) {
     arm.children[1].rotation.x = -0.434 - 0.143 * Math.sin(phase + sign)
   }
 }
-export function idle(g: T.Group, t: number) {
+export function idle(g: T.Group, t: number, fear = 0) {
+  groundShade(g)
+  const stress = (g.userData.stress = T.MathUtils.lerp(
+    g.userData.stress || 0,
+    fear,
+    0.11,
+  ))
+  const breath = Math.sin(t * (3 + stress * 3))
+  g.userData.jaw = 0.07 + 0.1 * breath + stress * (0.55 + 0.25 * breath)
+  g.userData.brow = 0.63 + stress * 0.8
+  g.userData.squeeze = Math.pow(Math.max(0, Math.sin(2.18 * t)), 170)
+
   const [torso, , a, , b] = g.children
   torso.position.y = 0.886 + 0.005 * Math.sin(t * 3)
   torso.children[1].rotation.set(
@@ -535,4 +589,35 @@ export function idle(g: T.Group, t: number) {
   b.rotation.set(-0.22, -0.1, 0.18)
   a.children[1].rotation.x = -0.85
   b.children[1].rotation.x = -0.19
+  const style = g.userData.style
+  if (style === 0) {
+    a.rotation.x = -0.21
+    a.children[1].rotation.x = -0.21
+    b.rotation.z = 0.27
+    b.children[1].rotation.x = -0.49
+  } else if (style === 1) {
+    b.rotation.set(-0.69, 0.49, 0.19)
+    b.children[1].rotation.x = -1.41
+    a.rotation.y = 0.47
+    a.children[1].rotation.x = -1.25
+  } else {
+    a.rotation.set(-0.48, -0.65, -0.12)
+    a.children[1].rotation.x = -1.67
+    b.rotation.x = -0.12
+  }
+  torso.rotation.z = 0.043 * (style - 1) + 0.028 * breath
+  torso.position.y -= stress * 0.085
+  torso.rotation.x = 0.08 + stress * 0.24
+  torso.children[1].rotation.x -= stress * 0.31
+  torso.children[1].rotation.y += 0.14 * Math.sin(6 * t) * stress
+  for (const [i, arm] of [a, b].entries()) {
+    arm.position.y = 1.342 - stress * 0.085
+    arm.position.z = 0.045 + stress * 0.073
+    arm.rotation.x -= stress * (i ? 0.86 : 0.54)
+    arm.rotation.z += (i ? -1 : 1) * stress * 0.46
+    arm.children[1].rotation.x = Math.max(
+      -2.04,
+      arm.children[1].rotation.x - stress * (i ? 1.7 : 1.01),
+    )
+  }
 }
