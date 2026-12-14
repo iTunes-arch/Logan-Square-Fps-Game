@@ -49,27 +49,40 @@ POSTERS = [
 ]
 
 
-def posters(w=1536, h=512):
-    """Six poster faces side by side (each 256 x 512 px, 0.6 m x 1.2 m):
-    the illustrated posters from Logan Square (src/posters.webp) on top,
-    a transit-style footer band below."""
+def posters(w=3072, h=1024):
+    """Six poster faces side by side (each 512 x 1024 px, 0.6 m x 1.2 m).
+    Faces 0 and 5 are the real CTA Rules of Conduct poster and face 2 the
+    real stainless notice board (photos, see CREDITS.md and
+    tools/photos/make.py). Faces 1, 3 and 4 are the illustrated posters from
+    Logan Square (src/posters.webp) over a transit-style footer band."""
+    photos = os.path.join(HERE, '..', '..', 'src', 'photos')
     art = Image.open(os.path.join(HERE, '..', '..', 'src', 'posters.webp')).convert('RGB')
+    rules = Image.open(os.path.join(photos, 'rules.webp')).convert('RGB')
+    board = Image.open(os.path.join(photos, 'notices.webp')).convert('RGB')
     aw = art.width // 3
+    fw = w // 6
     img = Image.new('RGB', (w, h), '#f2efe6')
     d = ImageDraw.Draw(img)
-    foot = [('#1f4e8c', '#f2efe6', 'Ride the Blue Line'), ('#2b2b2b', '#e2b23a', 'Next stop: California'),
-            ('#b3261e', '#f2efe6', 'Milwaukee Ave Art Walk'), ('#1d6b45', '#f2efe6', 'Owl service all night'),
-            ('#f2efe6', '#1a1a1a', 'Logan Square to O\'Hare'), ('#1f4e8c', '#f2efe6', 'Stay behind the line')]
-    small = ImageFont.truetype(tx.FONT, 19)
+    foot = {1: ('#1f4e8c', '#f2efe6', 'Ride the Blue Line', 0),
+            3: ('#b3261e', '#f2efe6', 'Milwaukee Ave Art Walk', 1),
+            4: ('#2b2b2b', '#e2b23a', 'Owl service all night', 2)}
+    small = ImageFont.truetype(tx.FONT, 38)
     for i in range(6):
-        x0 = i * 256
-        a = art.crop(((i % 3) * aw, 0, (i % 3 + 1) * aw, art.height)).resize((256, 384), Image.LANCZOS)
-        img.paste(a, (x0, 0))
-        bg, ink, line = foot[i]
-        d.rectangle([x0, 384, x0 + 255, h], fill=bg)
-        tw = d.textlength(line, font=small)
-        d.text((x0 + 128 - tw / 2, 430), line, fill=ink, font=small)
-        d.rectangle([x0, 0, x0 + 255, h - 1], outline='#111', width=3)
+        x0 = i * fw
+        if i in (0, 5):
+            # The poster is a little narrower than the case: white margins.
+            p = rules.resize((int(h * rules.width / rules.height), h), Image.LANCZOS)
+            img.paste(p, (x0 + (fw - p.width) // 2, 0))
+        elif i == 2:
+            img.paste(board.resize((fw, h), Image.LANCZOS), (x0, 0))
+        else:
+            bg, ink, line, j = foot[i]
+            a = art.crop((j * aw, 0, (j + 1) * aw, art.height)).resize((fw, h * 3 // 4), Image.LANCZOS)
+            img.paste(a, (x0, 0))
+            d.rectangle([x0, h * 3 // 4, x0 + fw - 1, h], fill=bg)
+            tw = d.textlength(line, font=small)
+            d.text((x0 + fw / 2 - tw / 2, h * 3 // 4 + 90), line, fill=ink, font=small)
+        d.rectangle([x0, 0, x0 + fw - 1, h - 1], outline='#111', width=5)
     a = np.asarray(img).astype(float) / 255
     save('posters', a)
 

@@ -10,6 +10,7 @@ import stationURL from '../assets/california/california.glb?url'
 import treeSpots from '../assets/california/trees.json'
 import skylineFrame from '../assets/california/tex/skyline.json'
 import { backdrop } from './backdrop'
+import ventraURL from '../photos/ventra.webp'
 
 // California (Blue Line): an elevated station from 1895 on a steel viaduct
 // over the Milwaukee Avenue corridor. The layout follows the City of
@@ -152,7 +153,7 @@ const SPECS: Record<string, Spec> = {
   wood: { set: 'wood', tile: 1, rough: 0.35 },
   blue: { set: 'paint', tile: 2, color: 0x1b5ab8, rough: 0.45 },
   reader: { color: 0x121314, rough: 0.3 },
-  vend: { set: 'grime', tile: 1, color: 0x2c4c78, rough: 0.4 },
+  vend: { set: 'grime', tile: 1, color: 0xa3a6a8, rough: 0.35 },
   glass: { glass: true },
   doorglass: { glass: true },
   bulb: { color: 0xfff1d2, emit: 2.5 },
@@ -396,6 +397,19 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
 
   const scenery = new T.Group()
   scene.add(scenery)
+  // Fronts of the three fare machines: a photo of a real Ventra machine
+  // (Eric Fischer, CC BY 2.0, see CREDITS.md), lit like the station house.
+  const vendMap = loader.load(ventraURL)
+  vendMap.colorSpace = T.SRGBColorSpace
+  vendMap.anisotropy = 4
+  const vendMat = new T.MeshBasicMaterial({ map: vendMap, color: 0xc9c2b6 })
+  // (World-space geometry: the static scenery is merged by material below.)
+  for (const z of [18.4, 19.6, 20.8]) {
+    const g = new T.PlaneGeometry(0.96, 1.82)
+    g.rotateY(Math.PI / 2)
+    g.translate(8.976, 0.93, z)
+    scenery.add(new T.Mesh(g, vendMat))
+  }
   const lms = new Map<string, T.Texture>()
   const lightMap = (atlas: string) => {
     let t = lms.get(atlas)

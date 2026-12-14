@@ -427,30 +427,28 @@ def signs(n=2048):
     blue = (0, 161, 222)
     dark = (29, 31, 34)
     white = (246, 246, 244)
-    # Platform name sign, after the 2014 California signs: a blue name panel
-    # with a white rounded-square train symbol, over a white band naming the
-    # line (reference: CTA station header photo, transitchicago.com).
+    # Platform name sign, after the photos of the real one (Zol87, CC BY-SA
+    # 2.0; Astacoid, CC BY-SA 4.0): a charcoal panel with the name and grid
+    # address in white, between two blue end panels.
     x0, y0, x1, y1 = band(0.75, 1.0)
     h = y1 - y0
-    cta = (25, 128, 205)
-    split = y0 + int(h * 0.64)
-    d.rectangle([x0, y0, x1, split], fill=cta)
-    d.rectangle([x0, split, x1, y1], fill=white)
-    d.rectangle([x0, split - 3, x1, split + 3], fill=(14, 80, 140))
-    s_ = int(h * 0.42)
-    sx, sy = x0 + 34, y0 + int(h * 0.11)
-    d.rounded_rectangle([sx, sy, sx + s_, sy + s_], radius=int(s_ * 0.16), fill=white)
-    # Generic train glyph (not the agency mark): body, windows, wheels.
-    bx0, by0 = sx + s_ * 0.18, sy + s_ * 0.2
-    d.rounded_rectangle([bx0, by0, sx + s_ * 0.82, sy + s_ * 0.72], radius=int(s_ * 0.08), fill=cta)
-    d.rectangle([bx0 + s_ * 0.08, by0 + s_ * 0.08, sx + s_ * 0.74, by0 + s_ * 0.24], fill=white)
-    for wx in (0.32, 0.68):
-        d.ellipse([sx + s_ * wx - s_ * 0.07, sy + s_ * 0.72, sx + s_ * wx + s_ * 0.07, sy + s_ * 0.86], fill=cta)
-    d.text((sx + s_ + 36, y0 + int(h * 0.06)), 'California', font=font(h * 0.46), fill=white)
-    f_small = font((y1 - split) * 0.62)
-    d.text((sx + s_ + 40, split + int((y1 - split) * 0.12)), 'cta', font=f_small, fill=(30, 30, 32))
-    tw = d.textlength('cta ', font=f_small)
-    d.text((sx + s_ + 40 + tw, split + int((y1 - split) * 0.12)), 'Blue Line', font=font((y1 - split) * 0.62, False), fill=(30, 30, 32))
+    cta = (24, 134, 214)
+    end = int((x1 - x0) * 0.1)
+    d.rectangle([x0, y0, x1, y1], fill=cta)
+    d.rectangle([x0 + end, y0, x1 - end, y1], fill=(72, 75, 79))
+    for sx in (x0 + end, x1 - end):
+        d.rectangle([sx - 2, y0, sx + 2, y1], fill=(40, 42, 45))
+    for bx in range(x0 + end + 40, x1 - end, 180):
+        for by in (y0 + 14, y1 - 18):
+            d.ellipse([bx - 4, by - 4, bx + 4, by + 4], fill=(110, 113, 117))
+    f, fa = font(h * 0.44), font(h * 0.19)
+    nw = d.textlength('California', font=f)
+    aw_ = d.textlength('2800W', font=fa)
+    gap = int(h * 0.12)
+    tx0 = x0 + end + ((x1 - x0 - 2 * end) - (nw + gap + aw_)) / 2
+    d.text((tx0, y0 + int(h * 0.2)), 'California', font=f, fill=(236, 236, 234))
+    d.text((tx0 + nw + gap, y0 + int(h * 0.27)), '2800W', font=fa, fill=(236, 236, 234))
+    d.text((tx0 + nw + gap, y0 + int(h * 0.52)), '2300N', font=fa, fill=(236, 236, 234))
     # Hanging sign A: destination.
     x0, y0, x1, y1 = band(0.5, 0.75)
     d.rectangle([x0, y0, x1, y1], fill=dark)

@@ -7,6 +7,8 @@ import { architecture, luminous, wayfinding, print } from './architecture'
 import { lightStation } from './lighting'
 import canopyImage from './canopy.webp'
 import posters from './posters.webp'
+import adRules from './photos/ad-rules.webp'
+import adNotices from './photos/ad-notices.webp'
 import { distress, concrete, timber, alloy, cladding, polish } from './finish'
 import * as T from 'three'
 import {
@@ -212,26 +214,27 @@ const ads = [0, 1, 2].map(() =>
 const poster = campaign[0]
 const canopy = new T.TextureLoader().load(canopyImage)
 canopy.colorSpace = T.SRGBColorSpace
-const printed = new Image()
-printed.src = posters
-printed.onload = () => {
-  const w = printed.width / 3
-  ads.forEach((t, i) => {
-    const c = (t.image as HTMLCanvasElement).getContext('2d')!
-    c.drawImage(
-      printed,
-      w * i + 4,
-      4,
-      w - 8,
-      printed.height - 8,
-      0,
-      0,
-      512,
-      768,
-    )
-    t.needsUpdate = true
-  })
-}
+// Ads: a real CTA Rules of Conduct poster and the stainless notice board
+// (photos by Eric Fischer, CC BY 2.0, see CREDITS.md), and one illustrated
+// poster from the campaign sheet.
+const sources: [string, number][] = [
+  [adRules, -1],
+  [adNotices, -1],
+  [posters, 2],
+]
+sources.forEach(([url, cell], i) => {
+  const im = new Image()
+  im.src = url
+  im.onload = () => {
+    const c = (ads[i].image as HTMLCanvasElement).getContext('2d')!
+    if (cell < 0) c.drawImage(im, 0, 0, 512, 768)
+    else {
+      const w = im.width / 3
+      c.drawImage(im, w * cell + 4, 4, w - 8, im.height - 8, 0, 0, 512, 768)
+    }
+    ads[i].needsUpdate = true
+  }
+})
 const granite = texture(256, 256, (c) => {
   grad(c, ['#b3afa5', '#bcb3ae', '#928889'])
   for (let i = 0; i < 16900; i++) {
@@ -378,10 +381,10 @@ export function station(scene: T.Scene) {
     g.position.set(x, y, z)
     if (kind === 'ad') {
       place(g, 'Poster')
-      panel(g, x > 0 ? campaign[1] : poster, 0, 1.19, 0.075, 1.12, 1.62)
+      panel(g, x > 0 ? ads[1] : poster, 0, 1.19, 0.075, 1.12, 1.62)
       panel(
         g,
-        x > 0 ? ads[2] : campaign[2],
+        x > 0 ? ads[2] : ads[0],
         0,
         1.19,
         -0.075,
