@@ -8,7 +8,7 @@ import * as T from 'three'
 import { halo, rnd } from './art'
 import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd, idle } from './actors'
-import { chosenStation, type Station } from './level'
+import { chosenStation, stationIds, type Station } from './level'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -198,6 +198,15 @@ function dialog(id: string) {
 }
 el('settings').onclick = () => dialog('options')
 el('help').onclick = () => dialog('keys')
+// The station button cycles through the stations and reloads into the next.
+el('station').textContent = level.name.toUpperCase() + ' \u25b8'
+el('station').onclick = () => {
+  const next = stationIds[(stationIds.indexOf(level.id) + 1) % stationIds.length]
+  localStorage.setItem('station', next)
+  const url = new URL(location.href)
+  url.searchParams.set('station', next)
+  location.href = url.toString()
+}
 el('close').onclick = () => dialog('')
 const survivors = level.survivors.map(([x, y, z], i) => {
   const g = person(i + 4)
@@ -1184,3 +1193,12 @@ function ready() {
 Promise.all([portraits, modelsReady, level.ready])
   .catch((err) => console.error(err))
   .then(ready)
+// Development builds expose the game loop to automated playtests
+// (tools/playtest.mjs). The production bundle drops this block.
+if (import.meta.env.DEV)
+  Object.assign(window, {
+    game: {
+      run: (code: string) => eval(code),
+      frame: () => tick(last + 1000 / 60),
+    },
+  })

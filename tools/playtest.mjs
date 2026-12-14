@@ -31,6 +31,7 @@ await page.addInitScript('window.requestAnimationFrame = () => 0')
 await page.goto(base + (plan.query ?? ''))
 await page.waitForFunction("window.game && !document.querySelector('#start').disabled", null, {
   timeout: 300000,
+  polling: 250, // the default polls on animation frames, which are disabled
 })
 const run = (code) => page.evaluate((c) => window.game.run(c), code)
 for (const step of plan.steps) {

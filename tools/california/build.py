@@ -123,8 +123,8 @@ ATLAS_SIZE = {'core': 2048, 'far': 1024, 'ground': 1024}
 
 
 def zone(atlas, c):
-    # Blender coordinates: game z is -c.y.
-    z = -c.y
+    # c is in game coordinates.
+    z = c.z
     if atlas == 'core' and not (-46.0 < z < 76.0 and abs(c.x) < 40.0):
         return 'far'
     return atlas
@@ -351,8 +351,8 @@ def export(objs):
     print('exported', path)
     import subprocess
     out = os.path.join(OUT, 'california.glb')
-    subprocess.run(['npx', '--yes', 'gltfpack@1.3.0', '-i', path, '-o', out, '-cc', '-kn', '-km', '-ke',
-                    '-vpf', '-vt', '16'], check=True, cwd=ROOT)
+    subprocess.run(['npx', '--yes', 'gltfpack@1.3.0', '-i', path, '-o', out, '-cc', '-kn', '-km', '-ke', '-kv',
+                    '-vpf', '-vtf'], check=True, cwd=ROOT)
     print('packed', out, os.path.getsize(out))
 
 

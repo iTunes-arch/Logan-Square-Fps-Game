@@ -655,3 +655,7 @@ footer .line {
     font-size: 11px;
   }
 }
+#station {
+  width: auto;
+  padding: 0 18px;
+}

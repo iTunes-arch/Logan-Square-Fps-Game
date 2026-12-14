@@ -24,7 +24,7 @@ export default defineConfig({
         // game has installed its app-shell navigation handler.
         navigateFallbackDenylist: [/\/compare\.html(?:\?|$)/],
         globIgnores: ['compare.html', 'comparison/**'],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         globPatterns: [
           '**/*.{js,css,html,woff2,png,glb,webp,ktx2,wasm,webmanifest}',
         ],

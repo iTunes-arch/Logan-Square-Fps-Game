@@ -1,0 +1,251 @@
+import * as T from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import type { Pipeline } from '../level'
+
+// Outdoor pipeline: the scene renders linear HDR into a half-float target
+// (multisampled on larger frames), bright areas spread into a quarter-size
+// bloom, and one composite pass applies exposure, the AgX filmic curve, a
+// daylight grade, vignette and FXAA when multisampling is off.
+export function daylight(renderer: T.WebGLRenderer): Pipeline & {
+  exposure: { value: number }
+} {
+  const frame = new T.WebGLRenderTarget(1, 1, {
+    type: T.HalfFloatType,
+    depthBuffer: true,
+  })
+  const half = () =>
+    new T.WebGLRenderTarget(1, 1, {
+      type: T.HalfFloatType,
+      depthBuffer: false,
+    })
+  const glowA = half(),
+    glowB = half()
+  const blurShader = new T.ShaderMaterial({
+    uniforms: {
+      source: { value: null as T.Texture | null },
+      stride: { value: new T.Vector2() },
+      extract: { value: true },
+    },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader:
+      'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D source;uniform vec2 stride;uniform bool extract;varying vec2 p;
+    vec3 tap(float x){
+      vec3 c=texture2D(source,p+stride*x).rgb;
+      if(!extract) return c;
+      float l=max(c.r,max(c.g,c.b));
+      return c*smoothstep(1.1,3.2,l)*min(1.,6./max(l,1e-3));
+    }
+    void main(){
+      vec3 c=.2*tap(0.)+.18*(tap(-1.3)+tap(1.3))+.13*(tap(-3.2)+tap(3.2))+.08*(tap(-5.6)+tap(5.6))+.01*(tap(-8.)+tap(8.));
+      gl_FragColor=vec4(c,1.);
+    }`,
+  })
+  const blur = new FullScreenQuad(blurShader)
+  const pixel = new T.Vector2()
+  const exposure = { value: 0.92 }
+  const composite = new T.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      image: { value: frame.texture },
+      bloom: { value: glowB.texture },
+      pixel: { value: pixel },
+      exposure,
+      fxaa: { value: true },
+      time: { value: 0 },
+    },
+    vertexShader:
+      'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `varying vec2 coord;
+    uniform sampler2D image,bloom;uniform vec2 pixel;uniform float exposure,time;uniform bool fxaa;
+    // AgX base contrast (Troy Sobotka), as fitted for real-time use.
+    vec3 agx(vec3 c){
+      const mat3 inM=mat3(.842479062253094,.0423282422610123,.0423756549057051,
+        .0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
+      const mat3 outM=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,
+        -.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);
+      c=inM*max(c,vec3(1e-10));
+      c=clamp(log2(c),-12.47393,4.026069);
+      c=(c+12.47393)/16.500999;
+      vec3 x2=c*c,x4=x2*x2;
+      c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;
+      c=outM*c;
+      return clamp(c,0.,1.);
+    }
+    vec3 grade(vec3 c){
+      float l=dot(c,vec3(.2126,.7152,.0722));
+      // Gentle S-curve, cool shadows and warm highlights, a touch more colour.
+      c=mix(vec3(l),c,1.12);
+      c+=mix(vec3(-.004,.002,.012),vec3(.012,.005,-.01),smoothstep(.15,.85,l));
+      c=c*c*(3.-2.*c)*.28+c*.72;
+      return c;
+    }
+    vec3 shade(vec2 uv){
+      vec3 hdr=texture2D(image,uv).rgb*exposure;
+      hdr+=texture2D(bloom,uv).rgb*.07;
+      return grade(agx(hdr));
+    }
+    float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+    void main(){
+      vec3 c=shade(coord);
+      if(fxaa){
+        vec3 nw=shade(coord-pixel),ne=shade(coord+pixel*vec2(1.,-1.));
+        vec3 sw=shade(coord+pixel*vec2(-1.,1.)),se=shade(coord+pixel);
+        float a=luma(nw),b=luma(ne),d=luma(sw),e=luma(se),m=luma(c);
+        float lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));
+        if(hi-lo>max(.05,hi*.12)){
+          vec2 dir=vec2(d+e-a-b,a+d-b-e);
+          dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.03*(a+b+d+e)+.008),vec2(-5.),vec2(5.))*pixel;
+          vec3 n1=(shade(coord-dir*.167)+shade(coord+dir*.167))*.5;
+          vec3 n2=.5*n1+.25*(shade(coord-dir*.5)+shade(coord+dir*.5));
+          c=(luma(n2)<lo||luma(n2)>hi)?n1:n2;
+        }
+      }
+      vec2 v=coord*(1.-coord);
+      c*=mix(.8,1.,smoothstep(0.,.06,v.x*v.y));
+      // Ordered dither keeps the sky gradient free of bands.
+      c+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
+      gl_FragColor=vec4(clamp(c,0.,1.),1.);
+    }`,
+  })
+  const quad = new FullScreenQuad(composite)
+  let bloomOn = true
+  return {
+    exposure,
+    begin(t: number, aa: boolean) {
+      const { width, height } = renderer.domElement
+      // Multisample the HDR frame above 576p; FXAA below.
+      const samples = aa && height > 600 ? 4 : 0
+      if (frame.width !== width || frame.height !== height || frame.samples !== samples) {
+        frame.setSize(width, height)
+        if (frame.samples !== samples) {
+          frame.samples = samples
+          frame.dispose()
+        }
+      }
+      composite.uniforms.fxaa.value = aa && samples === 0
+      composite.uniforms.time.value = t % 100
+      bloomOn = height > 500
+      if (bloomOn) {
+        glowA.setSize(Math.ceil(width / 4), Math.ceil(height / 4))
+        glowB.setSize(glowA.width, glowA.height)
+      }
+      pixel.set(1 / width, 1 / height)
+      renderer.setRenderTarget(frame)
+      renderer.clear()
+    },
+    shade() {},
+    compositeCalls() {
+      return bloomOn ? 3 : 1
+    },
+    finish() {
+      const u = blurShader.uniforms
+      if (bloomOn) {
+        u.source.value = frame.texture
+        u.stride.value.set(1 / frame.width, 0)
+        u.extract.value = true
+        renderer.setRenderTarget(glowA)
+        blur.render(renderer)
+        u.source.value = glowA.texture
+        u.stride.value.set(0, 1 / glowA.height)
+        u.extract.value = false
+        renderer.setRenderTarget(glowB)
+        blur.render(renderer)
+      } else {
+        renderer.setRenderTarget(glowB)
+        renderer.clear()
+      }
+      renderer.setRenderTarget(null)
+      renderer.clear()
+      quad.render(renderer)
+    },
+  }
+}
+
+// Late-afternoon sky as a linear HDR equirectangular map: deep blue zenith,
+// pale warm haze at the horizon, a bright sun and soft fair-weather cumulus.
+export function sky(sunDir: T.Vector3, w = 1024, h = 512) {
+  const data = new Float32Array(w * h * 4)
+  const lattice = new Float32Array(64 * 64)
+  let seed = 7
+  for (let i = 0; i < lattice.length; i++) {
+    seed = (seed * 16807) % 2147483647
+    lattice[i] = seed / 2147483647
+  }
+  const value = (x: number, y: number) => {
+    const xi = Math.floor(x),
+      yi = Math.floor(y)
+    const fx = x - xi,
+      fy = y - yi
+    const sx = fx * fx * (3 - 2 * fx),
+      sy = fy * fy * (3 - 2 * fy)
+    const at = (a: number, b: number) => lattice[(((b % 64) + 64) % 64) * 64 + (((a % 64) + 64) % 64)]
+    return (
+      (at(xi, yi) * (1 - sx) + at(xi + 1, yi) * sx) * (1 - sy) +
+      (at(xi, yi + 1) * (1 - sx) + at(xi + 1, yi + 1) * sx) * sy
+    )
+  }
+  const fbm = (x: number, y: number) => {
+    let s = 0,
+      a = 0.5
+    for (let o = 0; o < 5; o++) {
+      s += a * value(x, y)
+      x *= 2.03
+      y *= 2.03
+      a *= 0.5
+    }
+    return s
+  }
+  const zenith = new T.Color(0.12, 0.3, 0.78),
+    horizon = new T.Color(0.86, 0.85, 0.82),
+    ground = new T.Color(0.3, 0.28, 0.25),
+    sunTint = new T.Color(1, 0.86, 0.66)
+  const d = new T.Vector3(),
+    c = new T.Color()
+  // Row 0 is the bottom of the map (v = 0, straight down); three looks up
+  // u = atan(z, x) / 2pi + 0.5 and v = asin(y) / pi + 0.5.
+  for (let j = 0; j < h; j++) {
+    const lat = ((j + 0.5) / h - 0.5) * Math.PI
+    for (let i = 0; i < w; i++) {
+      const a = ((i + 0.5) / w - 0.5) * Math.PI * 2
+      d.set(Math.cos(a) * Math.cos(lat), Math.sin(lat), Math.sin(a) * Math.cos(lat))
+      const y = d.y
+      const mu = Math.max(0, d.dot(sunDir))
+      if (y >= 0) {
+        const t = Math.pow(1 - y, 4.5)
+        c.copy(zenith).lerp(horizon, t)
+        c.multiplyScalar(1.6)
+        // Mie glow around the sun.
+        c.r += sunTint.r * (0.55 * Math.pow(mu, 8) + 2.5 * Math.pow(mu, 120))
+        c.g += sunTint.g * (0.55 * Math.pow(mu, 8) + 2.5 * Math.pow(mu, 120))
+        c.b += sunTint.b * (0.55 * Math.pow(mu, 8) + 2.5 * Math.pow(mu, 120))
+        if (mu > 0.99995) c.setRGB(60, 54, 44)
+        // Cumulus on a flat layer projected over the city.
+        if (y > 0.02) {
+          const u = (d.x / y) * 1.6,
+            v = (d.z / y) * 1.6
+          const n = fbm(u + 11, v + 3)
+          const cover = Math.max(0, Math.min(1, (n - 0.52) * 4.5)) * Math.min(1, (y - 0.02) * 9)
+          const lit = 0.75 + 0.6 * Math.pow(mu, 3)
+          c.lerp(new T.Color(1.9 * lit, 1.85 * lit, 1.8 * lit), cover * 0.85)
+        }
+      } else {
+        c.copy(ground).lerp(horizon, Math.pow(1 + y, 12) * 0.9)
+      }
+      const k = (j * w + i) * 4
+      data[k] = c.r
+      data[k + 1] = c.g
+      data[k + 2] = c.b
+      data[k + 3] = 1
+    }
+  }
+  const t = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType)
+  t.mapping = T.EquirectangularReflectionMapping
+  t.colorSpace = T.LinearSRGBColorSpace
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearFilter
+  t.needsUpdate = true
+  return t
+}
