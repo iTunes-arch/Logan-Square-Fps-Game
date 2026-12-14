@@ -13,6 +13,8 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     type: T.HalfFloatType,
     depthBuffer: true,
   })
+  // Depth is kept as a texture for the ink-line pass in the composite.
+  frame.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
   const half = () =>
     new T.WebGLRenderTarget(1, 1, {
       type: T.HalfFloatType,
@@ -53,11 +55,29 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
       bloom: { value: glowB.texture },
       exposure,
       time: { value: 0 },
+      depth: { value: frame.depthTexture },
+      clip: { value: new T.Vector2(0.04, 165) },
+      pixel: { value: pixel },
+      ink: { value: 0.6 },
     },
     vertexShader:
       'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `varying vec2 coord;
-    uniform sampler2D image,bloom;uniform float exposure,time;
+    uniform sampler2D image,bloom,depth;uniform float exposure,time,ink;uniform vec2 clip,pixel;
+    float eye(vec2 uv){
+      float z=texture2D(depth,uv).x*2.-1.;
+      return 2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x));
+    }
+    // Stylised ink: darken where depth jumps relative to distance, so
+    // silhouettes read like a painted illustration; fades out with range.
+    float edges(vec2 uv){
+      float d=eye(uv);
+      float a=eye(uv+vec2(pixel.x,0.)),b=eye(uv-vec2(pixel.x,0.));
+      float c=eye(uv+vec2(0.,pixel.y)),e=eye(uv-vec2(0.,pixel.y));
+      // Second difference ignores smooth slopes (floors seen at a grazing angle).
+      float j=max(abs(a+b-2.*d),abs(c+e-2.*d))/d;
+      return smoothstep(.04,.16,j)*(1.-smoothstep(25.,120.,d));
+    }
     // AgX base contrast (Troy Sobotka), as fitted for real-time use.
     vec3 agx(vec3 c){
       const mat3 inM=mat3(.842479062253094,.0423282422610123,.0423756549057051,
@@ -92,6 +112,7 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
     void main(){
       vec3 c=shade(coord);
+      c=mix(c,c*vec3(.22,.2,.2),edges(coord)*ink);
       vec2 v=coord*(1.-coord);
       c*=mix(.8,1.,smoothstep(0.,.06,v.x*v.y));
       // Ordered dither keeps the sky gradient free of bands.
@@ -155,7 +176,9 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
       renderer.setRenderTarget(frame)
       renderer.clear()
     },
-    shade() {},
+    shade(camera: T.PerspectiveCamera) {
+      composite.uniforms.clip.value.set(camera.near, camera.far)
+    },
     compositeCalls() {
       return (bloomOn ? 3 : 1) + (fxaaOn ? 1 : 0)
     },
@@ -223,10 +246,14 @@ export function sky(sunDir: T.Vector3, w = 1024, h = 512) {
     }
     return s
   }
-  const zenith = new T.Color(0.12, 0.3, 0.78),
-    horizon = new T.Color(0.86, 0.85, 0.82),
-    ground = new T.Color(0.3, 0.28, 0.25),
-    sunTint = new T.Color(1, 0.86, 0.66)
+  // Golden hour: deep blue overhead, a warm amber band toward the low sun
+  // and a cooler, rosier haze opposite it.
+  const zenith = new T.Color(0.09, 0.22, 0.62),
+    horizon = new T.Color(0.78, 0.74, 0.74),
+    warm = new T.Color(1.0, 0.66, 0.38),
+    ground = new T.Color(0.3, 0.26, 0.22),
+    sunTint = new T.Color(1, 0.7, 0.4)
+  const flat = new T.Vector2(sunDir.x, sunDir.z).normalize()
   const d = new T.Vector3(),
     c = new T.Color()
   // Row 0 is the bottom of the map (v = 0, straight down); three looks up
@@ -240,21 +267,24 @@ export function sky(sunDir: T.Vector3, w = 1024, h = 512) {
       const mu = Math.max(0, d.dot(sunDir))
       if (y >= 0) {
         const t = Math.pow(1 - y, 4.5)
-        c.copy(zenith).lerp(horizon, t)
+        const side = Math.max(0, (d.x * flat.x + d.z * flat.y) / Math.max(1e-4, Math.hypot(d.x, d.z)))
+        c.copy(zenith).lerp(horizon, t).lerp(warm, t * Math.pow(side, 2.5) * 0.85)
         c.multiplyScalar(1.6)
         // Mie glow around the sun.
-        c.r += sunTint.r * (0.55 * Math.pow(mu, 8) + 2.5 * Math.pow(mu, 120))
-        c.g += sunTint.g * (0.55 * Math.pow(mu, 8) + 2.5 * Math.pow(mu, 120))
-        c.b += sunTint.b * (0.55 * Math.pow(mu, 8) + 2.5 * Math.pow(mu, 120))
-        if (mu > 0.99995) c.setRGB(60, 54, 44)
+        const glow = 0.9 * Math.pow(mu, 6) + 3 * Math.pow(mu, 90)
+        c.r += sunTint.r * glow
+        c.g += sunTint.g * glow
+        c.b += sunTint.b * glow
+        if (mu > 0.99995) c.setRGB(60, 40, 24)
         // Cumulus on a flat layer projected over the city.
         if (y > 0.02) {
           const u = (d.x / y) * 1.6,
             v = (d.z / y) * 1.6
           const n = fbm(u + 11, v + 3)
           const cover = Math.max(0, Math.min(1, (n - 0.52) * 4.5)) * Math.min(1, (y - 0.02) * 9)
-          const lit = 0.75 + 0.6 * Math.pow(mu, 3)
-          c.lerp(new T.Color(1.9 * lit, 1.85 * lit, 1.8 * lit), cover * 0.85)
+          const lit = Math.pow(mu, 3)
+          const cloud = new T.Color(1.15, 1.05, 1.12).lerp(new T.Color(2.6, 1.85, 1.2), lit)
+          c.lerp(cloud, cover * 0.85)
         }
       } else {
         c.copy(ground).lerp(horizon, Math.pow(1 + y, 12) * 0.9)

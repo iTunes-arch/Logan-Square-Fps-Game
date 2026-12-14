@@ -4,8 +4,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Breakable, Station } from '../level'
 import { stops } from '../train'
+import { glass as paintedGlass } from '../art'
 import { daylight, sky } from './daylight'
 import stationURL from '../assets/california/california.glb?url'
+import treeSpots from '../assets/california/trees.json'
+import skylineFrame from '../assets/california/tex/skyline.json'
+import { backdrop } from './backdrop'
 
 // California (Blue Line): an elevated station from 1895 on a steel viaduct
 // over the Milwaukee Avenue corridor. The layout follows the City of
@@ -41,9 +45,11 @@ const HOUSE: [number, number][] = [
   [14.6, 8.1],
   [15.8, 8.0],
 ]
-// Toward the late-afternoon sun (south-west, 35 degrees up).
-const SUN = new T.Vector3(0.767, 0.574, 0.288).normalize()
-const SUN_STRENGTH = 4.5
+// Toward the golden-hour sun (west-south-west, 14 degrees up). Matches
+// SUN_DIR in tools/california/build.py, which bakes the lightmaps.
+const SUN = new T.Vector3(0.789, 0.242, 0.565).normalize()
+const SUN_STRENGTH = 4.2
+const SUN_COLOR = new T.Color(1.0, 0.76, 0.52)
 
 function stairY(z: number) {
   if (z >= -2.2) return DECK
@@ -91,7 +97,7 @@ const inHouse = (x: number, z: number) => inside(room, x, z)
 // Material table: texture set, tile size in metres and PBR response.
 type Spec = {
   set?: string
-  tile?: number
+  tile?: number | [number, number]
   color?: number
   rough?: number
   metal?: number
@@ -103,14 +109,15 @@ type Spec = {
 }
 const paintWhite: Spec = { set: 'paint', tile: 2, color: 0xf2f1ec, rough: 0.42 }
 const SPECS: Record<string, Spec> = {
-  steel: { set: 'paint', tile: 2, color: 0xc89b3e, rough: 0.5 },
+  steel: { set: 'paint', tile: 2, color: 0xcf9f3a, rough: 0.5 }, // CTA repainted the viaduct gold in 2014
   white: paintWhite,
   trim: paintWhite,
   rafter: paintWhite,
-  soffit: { ...paintWhite, rough: 0.6 },
+  soffit: { set: 'corrugated', tile: 0.6, color: 0xf2f1ec, rough: 0.55 },
   sash: paintWhite,
   lattice: { set: 'lattice', tile: 0.4, color: 0xf2f1ec, rough: 0.45, cut: true },
   ironwork: { set: 'ironwork', tile: 1, rough: 0.42, cut: true },
+  pickets: { set: 'pickets', tile: [1.22, 0.79], rough: 0.45, cut: true },
   fence: { set: 'fence', tile: 1, rough: 0.5, cut: true },
   concrete: { set: 'concrete', tile: 3, rough: 0.9 },
   apron: { set: 'concrete', tile: 3, rough: 0.88 },
@@ -141,7 +148,7 @@ const SPECS: Record<string, Spec> = {
   roofing: { set: 'grime', tile: 2, color: 0x2e2d2b, rough: 0.95 },
   ceiling: { set: 'plaster', tile: 2, rough: 0.9 },
   plaster: { set: 'plaster', tile: 2, rough: 0.9 },
-  tile: { set: 'tile', tile: 1.2, rough: 0.3 },
+  tile: { set: 'tile', tile: 1.2, rough: 0.16 },
   wood: { set: 'wood', tile: 1, rough: 0.35 },
   blue: { set: 'paint', tile: 2, color: 0x1b5ab8, rough: 0.45 },
   reader: { color: 0x121314, rough: 0.3 },
@@ -152,6 +159,20 @@ const SPECS: Record<string, Spec> = {
   lightpanel: { color: 0xfff4e2, emit: 2.2 },
   heater: { color: 0xff6a24, emit: 3 },
   screen: { color: 0x58b4ff, emit: 1.4 },
+  valance: { set: 'valance', tile: 1, color: 0xf2f1ec, rough: 0.5, cut: true },
+  posters: { set: 'posters', tile: 1, rough: 0.25, glow: 0.35 },
+  tracker: { set: 'tracker', tile: 1, rough: 0.3, glow: 2.2 },
+  // The blocks around the station (tools/california/city.py).
+  cityground: { set: 'cityground', tile: 1, rough: 0.9 },
+  storefront: { set: 'storefront', tile: [12.4, 4.2], rough: 0.4 },
+  garage: { set: 'garage', tile: [3.1, 3.0], rough: 0.7 },
+  coping: { set: 'stone', tile: 2, rough: 0.7 },
+  ...Object.fromEntries(
+    ['brick_red', 'brick_brown', 'brick_cream', 'brick_dark', 'greystone', 'siding'].flatMap((st) => [
+      ['fac_' + st, { set: 'fac_' + st, tile: [6.2, 7.1], rough: 0.8 } as Spec],
+      ['wall_' + st, { set: 'wall_' + st, tile: 2, rough: 0.85 } as Spec],
+    ]),
+  ),
 }
 
 const BUMPY = new Set([
@@ -174,11 +195,12 @@ function load(name: string, color: boolean) {
   }
   return t
 }
-function tiled(t: T.Texture | undefined, tile: number) {
+function tiled(t: T.Texture | undefined, tile: number | [number, number]) {
   if (!t) return undefined
-  if (tile === 1) return t
+  const [tu, tv] = typeof tile === 'number' ? [tile, tile] : tile
+  if (tu === 1 && tv === 1) return t
   const c = t.clone()
-  c.repeat.set(1 / tile, 1 / tile)
+  c.repeat.set(1 / tu, 1 / tv)
   c.needsUpdate = true
   return c
 }
@@ -228,7 +250,7 @@ const lightsMaps = `
   radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * specOcclusion;
 #endif
 `
-function patch(m: T.MeshStandardMaterial, reflect: boolean) {
+function patch(m: T.MeshStandardMaterial | T.MeshLambertMaterial, reflect: boolean) {
   // Only glossy and metal surfaces sample the sky for reflections.
   if (reflect) m.defines = { REFLECT: '' }
   m.onBeforeCompile = (shader) => {
@@ -236,10 +258,11 @@ function patch(m: T.MeshStandardMaterial, reflect: boolean) {
       .replace('#include <lights_fragment_begin>', lightsBegin())
       .replace('#include <lights_fragment_maps>', lightsMaps)
   }
-  m.customProgramCacheKey = () => 'california-lightmap' + (reflect ? '-r' : '')
+  m.customProgramCacheKey = () => 'california-lightmap' + (reflect ? '-r' : '') + m.type
 }
 
-const materials = new Map<string, T.MeshStandardMaterial | T.MeshPhysicalMaterial>()
+type Surface = T.MeshStandardMaterial | T.MeshPhysicalMaterial | T.MeshLambertMaterial
+const materials = new Map<string, Surface>()
 function material(name: string, atlas: string, lightMap?: T.Texture) {
   const key = name + '|' + atlas
   let m = materials.get(key)
@@ -247,44 +270,51 @@ function material(name: string, atlas: string, lightMap?: T.Texture) {
   const s = SPECS[name] ?? { color: 0x888888 }
   if (s.glass) {
     const g = new T.MeshPhysicalMaterial({
-      color: 0x8fa3a8,
+      color: 0x6f8489,
       roughness: 0.04,
       metalness: 0,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.1,
       side: T.DoubleSide,
       depthWrite: false,
-      envMapIntensity: 1.4,
+      envMapIntensity: 0.7,
     })
     materials.set(key, g)
     return g
   }
   const tile = s.tile ?? 1
-  m = new T.MeshStandardMaterial({
+  const reflect = (s.rough ?? 0.6) < 0.5 || (s.metal ?? 0) > 0
+  const common = {
     color: s.color ?? 0xffffff,
-    roughness: s.rough ?? 0.6,
-    metalness: s.metal ?? 0,
     map: s.set ? tiled(load(s.set, true), tile) : null,
     // Relief maps only where the surface reads up close.
     normalMap: s.set && BUMPY.has(s.set) ? (tiled(load(s.set, false), tile) ?? null) : null,
     alphaTest: s.cut ? 0.5 : 0,
     side: s.cut ? T.DoubleSide : T.FrontSide,
-  })
-  m.normalScale.set(1, -1)
-  if (s.emit) {
-    m.emissive.set(s.color ?? 0xffffff)
-    m.emissiveIntensity = s.emit
   }
-  if (s.glow && m.map) {
-    m.emissiveMap = m.map
-    m.emissive.set(0xffffff)
-    m.emissiveIntensity = s.glow
+  // Rough, baked surfaces are most of the screen: Lambert shading gives the
+  // same diffuse sun and lightmap for far less work per pixel. Glossy and
+  // metal ones keep the full PBR model for their reflections.
+  const lm: T.MeshStandardMaterial | T.MeshLambertMaterial =
+    lightMap && !reflect
+      ? new T.MeshLambertMaterial(common)
+      : new T.MeshStandardMaterial({ ...common, roughness: s.rough ?? 0.6, metalness: s.metal ?? 0 })
+  lm.normalScale.set(1, -1)
+  if (s.emit) {
+    lm.emissive.set(s.color ?? 0xffffff)
+    lm.emissiveIntensity = s.emit
+  }
+  if (s.glow && lm.map) {
+    lm.emissiveMap = lm.map
+    lm.emissive.set(0xffffff)
+    lm.emissiveIntensity = s.glow
   }
   if (lightMap) {
-    m.lightMap = lightMap
-    m.lightMapIntensity = Math.PI
-    patch(m, (s.rough ?? 0.6) < 0.5 || (s.metal ?? 0) > 0)
+    lm.lightMap = lightMap
+    lm.lightMapIntensity = Math.PI
+    patch(lm, reflect)
   }
+  m = lm
   m.name = name
   materials.set(key, m)
   return m
@@ -292,7 +322,7 @@ function material(name: string, atlas: string, lightMap?: T.Texture) {
 
 export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   render.shadowMap.enabled = true
-  render.shadowMap.type = T.PCFSoftShadowMap
+  render.shadowMap.type = T.PCFShadowMap
   const skyMap = sky(SUN)
   scene.background = skyMap
   scene.backgroundIntensity = 1
@@ -301,9 +331,9 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   pmrem.dispose()
   scene.environment = env
   scene.environmentIntensity = 1
-  scene.fog = new T.Fog(0xc9cdd0, 90, 520)
+  scene.fog = new T.Fog(0xcfc3b4, 140, 760)
 
-  const sun = new T.DirectionalLight(0xfff0dc, SUN_STRENGTH)
+  const sun = new T.DirectionalLight(SUN_COLOR, SUN_STRENGTH)
   sun.position.copy(SUN).multiplyScalar(80)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -320,6 +350,12 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   const fill = new T.HemisphereLight(0xb9d4ff, 0x6e6252, 0.35)
   scene.add(fill)
 
+  backdrop(
+    scene,
+    (name) => load(name, true),
+    treeSpots as [number, number, number, number][],
+    skylineFrame,
+  )
   const pipeline = daylight(render)
   const walls: T.Box3[] = []
   const props: Breakable[] = []
@@ -350,6 +386,8 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   box(-7.35, DECK, -22.65, -5.7, DECK + 2.5, -22.5)
   box(-7.35, DECK, -17.5, -5.7, DECK + 2.5, -17.35)
   box(-7.4, DECK, -22.6, -7.2, DECK + 2.5, -17.4)
+  // Advertising cases near the railing.
+  for (const z of [-14.5, -42]) box(-7.3, DECK, z - 0.07, -6.5, DECK + 1.9, z + 0.07)
   // Canopy columns.
   for (let i = 0; i < 5; i++) {
     const z = 1.8 + (i * (26.4 - 1 - 1.6)) / 4
@@ -444,6 +482,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   return {
     id: 'california',
     name: 'California',
+    far: 900,
     title: 'CALIFORNIA',
     tagline: 'BLUE LINE · ELEVATED',
     objective:
@@ -536,13 +575,55 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
       train.traverse((o) => {
         if (!(o instanceof T.Mesh)) return
         const old = o.material as T.MeshBasicMaterial
-        if (!(old instanceof T.MeshBasicMaterial) || old.transparent) return
+        if (!(old instanceof T.MeshBasicMaterial)) return
+        if (old.map === paintedGlass) {
+          // The subway build paints the far-side windows dark; out here
+          // they should show the street through them.
+          o.material = new T.MeshStandardMaterial({
+            color: 0x1b2833,
+            roughness: 0.06,
+            metalness: 0.1,
+            transparent: true,
+            opacity: 0.4,
+            depthWrite: false,
+            envMapIntensity: 1.6,
+            side: T.DoubleSide,
+          })
+          return
+        }
+        if (old.transparent) {
+          // Tinted windows: dark glass that mirrors the sky and the station.
+          if (old.map && !old.depthWrite) {
+            o.material = new T.MeshStandardMaterial({
+              color: 0x22323d,
+              map: old.map,
+              roughness: 0.06,
+              metalness: 0.1,
+              transparent: true,
+              opacity: 0.5,
+              depthWrite: false,
+              envMapIntensity: 1.6,
+              side: T.DoubleSide,
+            })
+          }
+          return
+        }
+        // The car body takes the sun: stainless sides and dark trim. The
+        // interior keeps its painted fluorescent lighting, so it doesn't
+        // glow like an outdoor surface behind the glass.
+        const stainless = old.customProgramCacheKey?.() === 'side-finish'
+        const l = old.color.r * 0.3 + old.color.g * 0.59 + old.color.b * 0.11
+        if (!stainless && (l > 0.12 || old.map)) {
+          old.color.multiplyScalar(0.8)
+          return
+        }
         const m = new T.MeshStandardMaterial({
           color: old.color,
           map: old.map,
           vertexColors: old.vertexColors,
-          roughness: 0.35,
-          metalness: 0.55,
+          roughness: stainless ? 0.3 : 0.6,
+          metalness: stainless ? 0.85 : 0.3,
+          envMapIntensity: stainless ? 1.3 : 1,
           side: old.side,
         })
         o.material = m
@@ -555,7 +636,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
       if (!crowdShadows) {
         crowdShadows = true
         scene.traverse((o) => {
-          if (o instanceof T.InstancedMesh) o.castShadow = true
+          if (o instanceof T.InstancedMesh && !(o.material as T.Material).alphaTest) o.castShadow = true
         })
       }
       // Keep the shadow frustum around the camera, snapped to texels.

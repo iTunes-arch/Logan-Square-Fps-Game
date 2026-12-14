@@ -85,7 +85,19 @@ def free_bins(name):
             sel = bins == bn
             if sel.sum() >= 10 and mb[sel].mean() < 0.02:
                 free.add(int(bn))
-        _free[nm] = free
+        # Drop short leftovers: a street piece must run at least 40 m.
+        keep = set()
+        for bn in free:
+            run = {bn}
+            j = bn - 1
+            while j in free:
+                run.add(j); j -= 1
+            j = bn + 1
+            while j in free:
+                run.add(j); j += 1
+            if len(run) >= 4:
+                keep.add(bn)
+        _free[nm] = keep
     return _free[name]
 
 
@@ -168,6 +180,8 @@ def build(k, radius=230.0):
         st = style_for(b, rnd)
         shop = st != 'garage' and near_street(ring, ('Milwaukee', 'California'), 9.0)
         facade(k, ring, H, s, st, shop)
+        if st != 'garage':
+            rooftop(k, ring, H, s, rnd)
         count += 1
     return count
 
@@ -202,13 +216,23 @@ def facade(k, ring, H, stories, style, shop):
             k.face('storefront', [q(0, 0), q(L, 0), q(L, base), q(0, base)], (nx, 0, nz),
                    uv=[(u0, 0), (u0 + L, 0), (u0 + L, base), (u0, base)])
             # Sign band and a thin cornice over the shops.
-            k.face('cornice_m', [q(0, base - 0.02), q(L, base - 0.02), q(L, base + 0.25), q(0, base + 0.25)], (nx, 0, nz),
+            k.face('signpost', [q(0, base - 0.02), q(L, base - 0.02), q(L, base + 0.25), q(0, base + 0.25)], (nx, 0, nz),
                    uv=[(u0, 0), (u0 + L, 0), (u0 + L, 0.27), (u0, 0.27)])
-        k.face(style, [q(0, base), q(L, base), q(L, top), q(0, top)], (nx, 0, nz),
+        k.face('fac_' + style, [q(0, base), q(L, base), q(L, top), q(0, top)], (nx, 0, nz),
                uv=[(u0, base), (u0 + L, base), (u0 + L, top), (u0, top)])
         # Parapet with a darker coping band carrying the cornice texture.
-        k.face('parapet_' + style, [q(0, top), q(L, top), q(L, H), q(0, H)], (nx, 0, nz),
+        k.face('wall_' + style, [q(0, top), q(L, top), q(L, H), q(0, H)], (nx, 0, nz),
                uv=[(u0, 0), (u0 + L, 0), (u0 + L, H - top), (u0, H - top)])
+        # Projecting cornice: pressed-metal on brick, stone on greystone.
+        if style != 'siding' and L > 1.5:
+            cm = 'coping' if style in ('greystone', 'brick_cream') else 'signpost'
+            d = 0.28 if stories > 1 else 0.16
+            y0, y1 = H - 0.34, H + 0.04
+            def o(t, y, e):
+                return V((x0 + fx * t + nx * e, y, z0 + fz * t + nz * e))
+            k.face(cm, [o(-d, y1, d), o(L + d, y1, d), o(L + d, y0, d), o(-d, y0, d)], (nx, 0, nz))
+            k.face(cm, [o(-d, y0, d), o(L + d, y0, d), o(L, y0 + 0.08, 0), o(0, y0 + 0.08, 0)], (0, -1, 0))
+            k.face(cm, [o(0, y1, 0), o(L, y1, 0), o(L + d, y1, d), o(-d, y1, d)], (0, 1, 0))
     # Flat roof just under the parapet top, and the inner face of the parapet.
     k.prism('roofing', ring, H - 0.75, H - 0.75, top=True, bottom=False)
     for i in range(m):
@@ -222,9 +246,53 @@ def facade(k, ring, H, stories, style, shop):
         d = 0.3
         p = [V((x0 - nx * d, H - 0.75, z0 - nz * d)), V((x1 - nx * d, H - 0.75, z1 - nz * d)),
              V((x1 - nx * d, H, z1 - nz * d)), V((x0 - nx * d, H, z0 - nz * d))]
-        k.face('parapet_in', p, (-nx, 0, -nz))
+        k.face('roofing', p, (-nx, 0, -nz))
         top_ = [V((x0, H, z0)), V((x1, H, z1)), V((x1 - nx * d, H, z1 - nz * d)), V((x0 - nx * d, H, z0 - nz * d))]
         k.face('coping', top_, (0, 1, 0))
+
+
+def inside_ring(ring, x, z):
+    c = False
+    m = len(ring)
+    for i in range(m):
+        x0, z0 = ring[i]
+        x1, z1 = ring[(i + 1) % m]
+        if (z0 > z) != (z1 > z) and x < x0 + (z - z0) * (x1 - x0) / (z1 - z0):
+            c = not c
+    return c
+
+
+def rooftop(k, ring, H, stories, rnd):
+    """A little roof clutter seen from the platform: condensers, a chimney
+    or vent stack, and on some three-flats a timber water tank."""
+    a = abs(area(ring))
+    xs = [p[0] for p in ring]
+    zs = [p[1] for p in ring]
+    y = H - 0.75
+    items = 1 + int(a > 250) + int(a > 900)
+    for i in range(items * 3):
+        if items <= 0:
+            break
+        x = rnd.uniform(min(xs) + 1.2, max(xs) - 1.2) if max(xs) - min(xs) > 2.6 else sum(xs) / len(xs)
+        z = rnd.uniform(min(zs) + 1.2, max(zs) - 1.2) if max(zs) - min(zs) > 2.6 else sum(zs) / len(zs)
+        if not all(inside_ring(ring, x + dx, z + dz) for dx in (-1.0, 1.0) for dz in (-1.0, 1.0)):
+            continue
+        items -= 1
+        r = rnd.random()
+        if r < 0.55:
+            w, d, h = rnd.uniform(0.9, 1.6), rnd.uniform(0.8, 1.3), rnd.uniform(0.7, 1.1)
+            k.box('galv', (x - w / 2, y, z - d / 2), (x + w / 2, y + h, z + d / 2))
+            k.box('signpost', (x - w / 2 + 0.1, y + h, z - d / 2 + 0.1), (x + w / 2 - 0.1, y + h + 0.05, z + d / 2 - 0.1))
+        elif r < 0.85 or stories < 3:
+            k.box('wall_brick_red', (x - 0.35, y, z - 0.35), (x + 0.35, y + 1.6, z + 0.35))
+            k.box('coping', (x - 0.42, y + 1.6, z - 0.42), (x + 0.42, y + 1.72, z + 0.42))
+        else:
+            # Timber tank on a steel stand with a conical cap.
+            for dx in (-0.9, 0.9):
+                for dz in (-0.9, 0.9):
+                    k.cyl('signpost', (x + dx, y, z + dz), (x + dx * 0.8, y + 2.2, z + dz * 0.8), 0.07, 6)
+            k.cyl('timber', (x, y + 2.2, z), (x, y + 4.4, z), 1.25, 14)
+            k.cyl('signpost', (x, y + 4.4, z), (x, y + 5.2, z), 1.3, 14, r1=0.05)
 
 
 def trees(seed=7):

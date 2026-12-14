@@ -238,19 +238,27 @@ def concrete(n=1024, name='concrete', joints=3.0, tile=3.0):
     save(name, C, normal_from(H, 3.0))
 
 
-def tile(n=512):
-    """Beige ceramic floor tile, 0.3 m squares with grey grout; tile 1.2 m."""
-    k = 4
+def tile(n=1024):
+    """Polished grey granite floor (2014 rehab), 0.6 m squares with tight
+    joints; tile 1.2 m."""
+    k = 2
     t = (np.arange(n) + 0.5) / n * k
     f = t - np.floor(t)
-    e = np.minimum(f, 1 - f) * 0.3
-    gr = np.clip((np.minimum(e[None, :], e[:, None]) - 0.002) / 0.002, 0, 1)
+    e = np.minimum(f, 1 - f) * 0.6
+    gr = np.clip((np.minimum(e[None, :], e[:, None]) - 0.0012) / 0.0012, 0, 1)
     idx = (np.floor(t)[None, :] * 3 + np.floor(t)[:, None] * 7).astype(int) % 16
     tone = rng.uniform(-1, 1, 16)[idx]
-    g = fbm(n, 16, 5, seed=81)
-    C = mix(srgb('#b9ab92'), srgb('#9d8e74'), 0.5 + 0.3 * tone) * (0.9 + 0.12 * g[..., None])
-    C = mix(srgb('#6b6660'), C, gr)
-    save('tile', C, normal_from(gr * 0.6, 4.0))
+    # Speckle: dark biotite flecks, pale feldspar and a few rose grains.
+    a = fbm(n, 256, 2, seed=82)
+    b = fbm(n, 320, 2, seed=83)
+    c = fbm(n, 200, 2, seed=84)
+    base = mix(srgb('#a7a39c'), srgb('#8f8b85'), 0.5 + 0.35 * tone)
+    C = base * (0.92 + 0.1 * fbm(n, 8, 4, seed=85)[..., None])
+    C = mix(C, srgb('#2b2a2a'), np.clip((a - 0.68) * 5, 0, 1) * 0.8)
+    C = mix(C, srgb('#d8d4cc'), np.clip((b - 0.7) * 5, 0, 1) * 0.7)
+    C = mix(C, srgb('#a47e74'), np.clip((c - 0.72) * 5, 0, 1) * 0.5)
+    C = mix(srgb('#4a4744'), C, gr)
+    save('tile', C, normal_from(gr * 0.4, 3.0))
 
 
 def plaster(n=512):
@@ -419,15 +427,30 @@ def signs(n=2048):
     blue = (0, 161, 222)
     dark = (29, 31, 34)
     white = (246, 246, 244)
-    # Platform name sign.
+    # Platform name sign, after the 2014 California signs: a blue name panel
+    # with a white rounded-square train symbol, over a white band naming the
+    # line (reference: CTA station header photo, transitchicago.com).
     x0, y0, x1, y1 = band(0.75, 1.0)
-    d.rectangle([x0, y0, x1, y1], fill=dark)
     h = y1 - y0
-    d.rectangle([x0, y0, x1, y0 + int(h * 0.16)], fill=blue)
-    d.text((x0 + 40, y0 + int(h * 0.16) + 8), 'Blue Line', font=font(h * 0.1), fill=white)
-    d.text((x0 + 36, y0 + int(h * 0.3)), 'California', font=font(h * 0.5), fill=white)
-    d.text((x1 - 330, y0 + int(h * 0.42)), '2800 W', font=font(h * 0.13, False), fill=white)
-    d.text((x1 - 330, y0 + int(h * 0.6)), '2300 N', font=font(h * 0.13, False), fill=white)
+    cta = (25, 128, 205)
+    split = y0 + int(h * 0.64)
+    d.rectangle([x0, y0, x1, split], fill=cta)
+    d.rectangle([x0, split, x1, y1], fill=white)
+    d.rectangle([x0, split - 3, x1, split + 3], fill=(14, 80, 140))
+    s_ = int(h * 0.42)
+    sx, sy = x0 + 34, y0 + int(h * 0.11)
+    d.rounded_rectangle([sx, sy, sx + s_, sy + s_], radius=int(s_ * 0.16), fill=white)
+    # Generic train glyph (not the agency mark): body, windows, wheels.
+    bx0, by0 = sx + s_ * 0.18, sy + s_ * 0.2
+    d.rounded_rectangle([bx0, by0, sx + s_ * 0.82, sy + s_ * 0.72], radius=int(s_ * 0.08), fill=cta)
+    d.rectangle([bx0 + s_ * 0.08, by0 + s_ * 0.08, sx + s_ * 0.74, by0 + s_ * 0.24], fill=white)
+    for wx in (0.32, 0.68):
+        d.ellipse([sx + s_ * wx - s_ * 0.07, sy + s_ * 0.72, sx + s_ * wx + s_ * 0.07, sy + s_ * 0.86], fill=cta)
+    d.text((sx + s_ + 36, y0 + int(h * 0.06)), 'California', font=font(h * 0.46), fill=white)
+    f_small = font((y1 - split) * 0.62)
+    d.text((sx + s_ + 40, split + int((y1 - split) * 0.12)), 'cta', font=f_small, fill=(30, 30, 32))
+    tw = d.textlength('cta ', font=f_small)
+    d.text((sx + s_ + 40 + tw, split + int((y1 - split) * 0.12)), 'Blue Line', font=font((y1 - split) * 0.62, False), fill=(30, 30, 32))
     # Hanging sign A: destination.
     x0, y0, x1, y1 = band(0.5, 0.75)
     d.rectangle([x0, y0, x1, y1], fill=dark)

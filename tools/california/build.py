@@ -17,6 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
 import station  # noqa: E402
+import city  # noqa: E402
+import json  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.environ.get('OUT', os.path.join(ROOT, 'src', 'assets', 'california'))
@@ -36,15 +38,24 @@ ALBEDO = {
     'fence': (0.03, 0.03, 0.03), 'corrugated': (0.6, 0.62, 0.62),
     'brick': (0.32, 0.1, 0.06), 'stone': (0.55, 0.48, 0.38), 'terracotta': (0.5, 0.25, 0.13),
     'cornice': (0.45, 0.22, 0.12), 'roofing': (0.1, 0.1, 0.1), 'ceiling': (0.75, 0.73, 0.68),
-    'tile': (0.55, 0.5, 0.42), 'plaster': (0.7, 0.66, 0.58), 'sash': (0.8, 0.8, 0.78),
+    'tile': (0.33, 0.32, 0.3), 'plaster': (0.7, 0.66, 0.58), 'sash': (0.8, 0.8, 0.78),
     'doorglass': (0.3, 0.35, 0.36), 'blue': (0.02, 0.15, 0.45), 'wood': (0.12, 0.06, 0.03),
     'stainless': (0.55, 0.55, 0.55), 'reader': (0.1, 0.1, 0.1), 'vend': (0.2, 0.3, 0.45),
     'screen': (0.1, 0.3, 0.5), 'lightpanel': (1.0, 0.97, 0.9), 'ground': (0.28, 0.27, 0.25),
+    'cityground': (0.2, 0.2, 0.17), 'fac_brick_red': (0.22, 0.07, 0.04), 'fac_brick_brown': (0.15, 0.08, 0.05),
+    'fac_brick_cream': (0.5, 0.42, 0.28), 'fac_brick_dark': (0.07, 0.05, 0.04), 'fac_greystone': (0.42, 0.39, 0.32),
+    'fac_siding': (0.25, 0.3, 0.32), 'wall_brick_red': (0.22, 0.07, 0.04), 'wall_brick_brown': (0.15, 0.08, 0.05),
+    'wall_brick_cream': (0.5, 0.42, 0.28), 'wall_brick_dark': (0.07, 0.05, 0.04), 'wall_greystone': (0.42, 0.39, 0.32),
+    'wall_siding': (0.25, 0.3, 0.32), 'storefront': (0.12, 0.12, 0.13), 'garage': (0.4, 0.4, 0.38),
+    'coping': (0.5, 0.48, 0.44), 'valance': (0.78, 0.78, 0.76), 'posters': (0.3, 0.2, 0.2),
+    'tracker': (0.05, 0.03, 0.01), 'pickets': (0.78, 0.78, 0.76),
 }
-EMIT = {'bulb': 6.0, 'lightpanel': 4.0, 'heater': 3.0, 'screen': 1.5}
+EMIT = {'bulb': 6.0, 'lightpanel': 4.0, 'heater': 3.0, 'screen': 1.5, 'tracker': 1.0}
 BEVEL = {'white', 'stone', 'terracotta', 'sash', 'wood', 'stainless', 'bench', 'timber', 'trim', 'galv', 'signpost', 'vend', 'black'}
-# Sun: late afternoon from the south-west (azimuth 240, elevation 35 degrees).
-SUN_DIR = (0.767, 0.574, 0.288)  # toward the sun, game frame
+# Sun: golden hour from the west-south-west (azimuth 255, elevation 14 degrees).
+SUN_DIR = (0.789, 0.242, 0.565)  # toward the sun, game frame
+SUN_COLOR = (1.0, 0.76, 0.52)
+SUN_STRENGTH = 4.2
 
 
 def reset():
@@ -97,20 +108,20 @@ def make_world(sc, strength=1.0):
     nt.links.new(bg.outputs[0], out.inputs[0])
     r = ramp.color_ramp
     r.elements[0].position = 0.0
-    r.elements[0].color = (0.16, 0.14, 0.12, 1)  # ground bounce
+    r.elements[0].color = (0.16, 0.13, 0.1, 1)  # ground bounce
     r.elements[1].position = 0.5
-    r.elements[1].color = (0.75, 0.82, 0.95, 1)  # horizon haze
+    r.elements[1].color = (0.86, 0.78, 0.7, 1)  # warm horizon haze
     e = r.elements.new(1.0)
-    e.color = (0.22, 0.42, 0.9, 1)  # zenith
+    e.color = (0.18, 0.34, 0.82, 1)  # zenith
     bg.inputs['Strength'].default_value = strength
     return bg
 
 
-def add_sun(sc, strength=4.5):
+def add_sun(sc, strength=SUN_STRENGTH):
     d = bpy.data.lights.new('sun', 'SUN')
     d.energy = strength
     d.angle = math.radians(0.6)
-    d.color = (1.0, 0.9, 0.78)
+    d.color = SUN_COLOR
     ob = bpy.data.objects.new('sun', d)
     sc.collection.objects.link(ob)
     x, y, z = SUN_DIR
@@ -119,7 +130,9 @@ def add_sun(sc, strength=4.5):
     return ob
 
 
-ATLAS_SIZE = {'core': 2048, 'far': 1024, 'ground': 1024}
+ATLAS_SIZE = {'core': 2048, 'far': 1024, 'ground': 2048, 'city': 2048}
+# The playable apron keeps its own tiled concrete; the city map surrounds it.
+APRON = (-11.8, 19.0, -40.0, 8.6)  # station.ground()'s apron slab
 
 
 def zone(atlas, c):
@@ -135,10 +148,20 @@ def build_scene():
     k = kit.Kit()
     k.zone = zone
     station.build(k)
-    # A plain ground plane until the neighbourhood lands.
+    count = city.build(k)
+    print('city buildings', count)
     k.atlas = 'ground'
-    k.face('ground', [(-80, -0.13, -170), (80, -0.13, -170), (80, -0.13, 170), (-80, -0.13, 170)], (0, 1, 0))
+    ax0, ax1, az0, az1 = APRON
+    x0, x1, z0, z1 = city.EXTENT
+    def uv(x, z):
+        # Blender v runs up; the exporter flips it, so v = 1 lands on the
+        # map's top row (+z).
+        return ((x - x0) / (x1 - x0), (z - z0) / (z1 - z0))
+    for rx0, rx1, rz0, rz1 in ((x0, ax0, z0, z1), (ax1, x1, z0, z1), (ax0, ax1, z0, az0), (ax0, ax1, az1, z1)):
+        pts = [(rx0, -0.13, rz0), (rx1, -0.13, rz0), (rx1, -0.13, rz1), (rx0, -0.13, rz1)]
+        k.face('cityground', pts, (0, 1, 0), uv=[uv(p[0], p[2]) for p in pts])
     objs = k.build(sc.collection)
+    trees(sc)
     for ob in objs:
         ob.data.materials.append(material(ob['mat']))
         if ob['mat'] in BEVEL:
@@ -165,6 +188,28 @@ def build_scene():
     return sc, objs
 
 
+def trees(sc):
+    """Stand-ins for the parkway trees: they shade the bake and are not
+    exported (the game draws them as instanced cards from trees.json)."""
+    spots = city.trees()
+    with open(os.path.join(OUT, 'trees.json'), 'w') as f:
+        json.dump(spots, f)
+    import bmesh
+    crown = bpy.data.meshes.new('crown')
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    bm.to_mesh(crown)
+    bm.free()
+    mat = material('treeproxy')
+    crown.materials.append(mat)
+    for i, (x, z, s, var) in enumerate(spots):
+        ob = bpy.data.objects.new('tree%d' % i, crown)
+        ob.location = kit.bl((x, 5.4 * s, z))
+        ob.scale = (3.3 * s, 3.3 * s, 2.9 * s)
+        sc.collection.objects.link(ob)
+    print('trees', len(spots))
+
+
 def camera(sc, name, at, look, lens=24):
     cam = bpy.data.cameras.new(name)
     cam.lens = lens
@@ -186,6 +231,9 @@ VIEWS = {
     'stair': ((-8.4, 1.7, -19.0), (-8.4, 4.0, -6.0)),
     'gates': ((12.4, 1.65, 22.5), (12.4, 1.2, 10.0)),
     'aerial': ((40.0, 30.0, -40.0), (0.0, 5.0, 5.0)),
+    'skyline': ((-5.5, 8.2, 10.0), (60.0, 6.0, -40.0)),
+    'west': ((-5.5, 8.2, 20.0), (-60.0, 4.0, 40.0)),
+    'high': ((120.0, 90.0, -120.0), (0.0, 0.0, 20.0)),
 }
 
 
@@ -329,8 +377,14 @@ def bake(atlases=None, quality=1.0):
         enc = np.sqrt(np.clip(light / 4.0, 0, 1))
         mask = shadow[..., 0:1]
         rgba = np.concatenate([enc, mask], -1)[::-1]  # Blender rows start at the bottom
-        Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), 'RGBA').save(
-            os.path.join(OUT, f'lm-{atlas}.webp'), lossless=True, quality=100, method=4)
+        out = Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), 'RGBA')
+        path = os.path.join(OUT, f'lm-{atlas}.webp')
+        if atlas == 'core':  # close-up surfaces: lossless avoids edge seams
+            out.save(path, lossless=True, quality=100, method=4)
+        else:  # distant ones: lossy keeps the offline cache under budget
+            if atlas == 'ground':
+                out = out.resize((size // 2, size // 2), Image.LANCZOS)
+            out.save(path, quality=92, alpha_quality=95, method=6)
         print('saved', atlas)
     export(objs)
 

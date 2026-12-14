@@ -39,7 +39,7 @@ for (const step of plan.steps) {
   for (let i = 0; i < (step.frames ?? 2); i++) await page.evaluate(() => window.game.frame())
   if (step.shot !== false) {
     const out = path.join(outDir, step.name + '.png')
-    await page.screenshot({ path: out })
+    await page.screenshot({ path: out, timeout: 180000 }) // software GL can be slow
     console.log('shot', out)
   }
   if (step.log) console.log(step.name, JSON.stringify(await run(step.log)))

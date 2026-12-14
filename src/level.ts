@@ -45,6 +45,8 @@ export interface Station {
   footer: string
   // Second line of the body-camera overlay.
   unit: string
+  // Camera far plane in metres when the station needs a longer view.
+  far?: number
   walls: T.Box3[]
   props: Breakable[]
   // Turnstile line: centre x, floor height y and the plane z.

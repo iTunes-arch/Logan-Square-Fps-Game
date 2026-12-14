@@ -19,6 +19,7 @@ EDGE = 3.7       # platform edge |x|
 OUTER = 7.4      # platform outer edge |x|
 PLAT = (-88.0, 36.0)   # platform z range
 CANOPY = (1.0, 26.4)
+ORIGINAL = (-14.0, 36.0)  # the 1895 platform; the rest is the 1931 extension
 SPAN = (-160.0, 170.0)  # modelled viaduct z range
 BRIDGE = (34.0, 70.0)   # through-girder span over California Ave
 STAIR_X = (-9.4, -7.4)  # NE stair (player side), mirrored for SW
@@ -285,6 +286,9 @@ def platform(k, s):
         k.tag = f'prop-bin-{i}' if s < 0 else None
         bin_(k, s * (OUTER - 0.4), z)
     k.tag = None
+    # Lit advertising cases near the railing.
+    for i, z in enumerate((-14.5, -42.0)):
+        poster_case(k, s * (OUTER - 0.5), z, (0, 1), (i * 2 + (s > 0) * 3) % 6)
     # Station name signs on the railing.
     for z in (-60.0, -38.0, -9.0, 30.0):
         sign(k, s, z)
@@ -303,11 +307,13 @@ def railing(k, x, z0, z1, s):
     k.box('white', (x - 0.03, DECK + h - 0.06, z0), (x + 0.03, DECK + h, z1))
     k.box('white', (x - 0.02, DECK + 0.1, z0), (x + 0.02, DECK + 0.14, z1))
     k.box('white', (x - 0.02, DECK + 0.93, z0), (x + 0.02, DECK + 0.96, z1))
-    # Cast-iron infill: alpha-tested panels, one texture repeat per 1.22 m.
+    # Cast-iron infill on the 1895 platform, plain pickets on the 1931
+    # extensions: alpha-tested panels, one texture repeat per 1.22 m.
     for i in range(n):
         a, b = z0 + i * pitch + 0.04, z0 + (i + 1) * pitch - 0.04
         reps = (b - a) / 1.22
-        k.quad('ironwork', [(x, DECK + 0.14, a), (x, DECK + 0.14, b), (x, DECK + 0.93, b), (x, DECK + 0.93, a)],
+        mat = 'ironwork' if ORIGINAL[0] <= (a + b) / 2 <= ORIGINAL[1] else 'pickets'
+        k.quad(mat, [(x, DECK + 0.14, a), (x, DECK + 0.14, b), (x, DECK + 0.93, b), (x, DECK + 0.93, a)],
                ((0, 0), (reps, 0), (reps, 1), (0, 1)))
 
 
@@ -399,10 +405,14 @@ def canopy(k, s):
     ridge = DECK + 3.75
     xa, xb = xc - 2.15, xc + 2.15
     cols = [z0 + 0.8 + i * (z1 - z0 - 1.6) / 4 for i in range(5)]
+    top = eave - 0.2 - DECK
+    # Cast-iron column: moulded base, tapered shaft, necking and capital.
+    column_profile = [(0.0, 0.0), (0.17, 0.0), (0.17, 0.07), (0.14, 0.1), (0.14, 0.16), (0.11, 0.22),
+                      (0.095, 0.34), (0.085, 0.42), (0.072, top - 0.62), (0.09, top - 0.58),
+                      (0.09, top - 0.52), (0.1, top - 0.42), (0.13, top - 0.3), (0.15, top - 0.2),
+                      (0.15, top - 0.12), (0.12, top - 0.1), (0.12, top), (0.0, top)]
     for z in cols:
-        k.box('white', (xc - 0.1, DECK, z - 0.1), (xc + 0.1, DECK + 0.12, z + 0.1))
-        k.cyl('white', (xc, DECK + 0.12, z), (xc, eave - 0.2, z), 0.075, 12)
-        k.box('white', (xc - 0.11, eave - 0.32, z - 0.11), (xc + 0.11, eave - 0.2, z + 0.11))
+        k.lathe('white', (xc, DECK, z), column_profile, 12)
         # Arched latticed brackets along the platform and across to the eaves.
         for d in (-1, 1):
             if z0 + 0.5 < z + d * 1.4 < z1 - 0.5:
@@ -436,13 +446,21 @@ def canopy(k, s):
         [tops[0], tops[1], ridge0],
         [tops[2], tops[3], ridge1],
     ]
-    for f in roof_faces:
+    for i, f in enumerate(roof_faces):
         p = [V(q) for q in f]
-        k.face('roof', [q + V((0, 0.05, 0)) for q in p], (0, 1, 0))
-        k.face('soffit', p, (0, -1, 0))
-    # Fascia around the eaves.
+        # Corrugated tin: the ribs run down the slope (u along it, in metres).
+        uv = [(q.z, q.x) if i < 2 else (q.x, q.z) for q in p]
+        k.face('corrugated', [q + V((0, 0.05, 0)) for q in p], (0, 1, 0), uv)
+        k.face('soffit', p, (0, -1, 0), uv)
+    # Fascia with a cap moulding, and a sawn-board valance hanging below.
     for (p0, p1) in zip(tops, tops[1:] + tops[:1]):
         k.beam('white', (p0[0], ey - 0.05, p0[2]), (p1[0], ey - 0.05, p1[2]), 0.04, 0.2, (0, 1, 0))
+        k.beam('white', (p0[0], ey + 0.07, p0[2]), (p1[0], ey + 0.07, p1[2]), 0.075, 0.05, (0, 1, 0))
+        A, B = V(p0), V(p1)
+        L = (B - A).length
+        y1, y0 = ey - 0.15, ey - 0.525
+        k.quad('valance', [(A.x, y0, A.z), (B.x, y0, B.z), (B.x, y1, B.z), (A.x, y1, A.z)],
+               ((0, 0), (L, 0), (L, 1), (0, 1)))
     # Pendant lights and a few signs under the canopy.
     for z in [z0 + 2.6 + i * 3.7 for i in range(7)]:
         k.cyl('black', (xc, eave - 0.2, z), (xc, eave - 0.6, z), 0.01, 6)
@@ -450,6 +468,38 @@ def canopy(k, s):
         k.lathe('bulb', (xc, eave - 0.74, z), [(0.0, 0.0), (0.08, -0.01), (0.0, -0.03)], 10)
     for z, row in ((z0 + 6.0, 1), (z1 - 6.0, 2)):
         hang_sign(k, xc, eave - 0.22, z, row)
+    tracker(k, xc, eave - 0.22, z0 + 11.85)
+
+
+def tracker(k, x, y, z):
+    """Amber LED arrival board hung across the platform."""
+    for dx in (-0.6, 0.6):
+        k.cyl('black', (x + dx, y, z), (x + dx, y - 0.3, z), 0.01, 5)
+    k.box('black', (x - 0.85, y - 0.82, z - 0.07), (x + 0.85, y - 0.3, z + 0.07))
+    for d in (-1, 1):
+        zz = z + d * 0.072
+        a, b = (x - 0.78, x + 0.78) if d > 0 else (x + 0.78, x - 0.78)
+        k.quad('tracker', [(a, y - 0.77, zz), (b, y - 0.77, zz), (b, y - 0.36, zz), (a, y - 0.36, zz)])
+
+
+def poster_case(k, x, z, facing, which):
+    """Free-standing lit advertising case, poster `which` of six on both faces."""
+    nx, nz = facing
+    tx_, tz_ = -nz, nx  # along the face
+    w, h0, h1 = 0.36, 0.55, 1.85
+    k.obox('black', (x, DECK + (h0 + h1) / 2, z), (0.1, h1 - h0 + 0.08, 2 * w + 0.08),
+           rot_y(math.atan2(nx, nz) - math.pi / 2))
+    for leg in (-1, 1):
+        lx, lz = x + tx_ * leg * (w - 0.04), z + tz_ * leg * (w - 0.04)
+        k.box('black', (lx - 0.03, DECK, lz - 0.03), (lx + 0.03, DECK + h0, lz + 0.03))
+    u0, u1 = which / 6, (which + 1) / 6
+    for d in (1, -1):
+        cx, cz = x + nx * 0.052 * d, z + nz * 0.052 * d
+        ax, az = cx - tx_ * w * d, cz - tz_ * w * d
+        bx, bz = cx + tx_ * w * d, cz + tz_ * w * d
+        k.quad('posters', [(ax, DECK + h0 + 0.04, az), (bx, DECK + h0 + 0.04, bz),
+                           (bx, DECK + h1 - 0.04, bz), (ax, DECK + h1 - 0.04, az)],
+               ((u0, 0), (u1, 0), (u1, 1), (u0, 1)))
 
 
 def arch_poly(reach, y0, y1):
@@ -766,12 +816,21 @@ def interior(k, inner):
         wall_strip(k, 'wood', a, b, 0.0, 1.15, 0.03, -1)
         wall_strip(k, 'wood', a, b, 1.12, 1.2, 0.06, -1)
         wall_strip(k, 'wood', a, b, 4.1, 4.4, 0.05, -1)
-    # Turnstile cabinets either side of each lane.
+    # Turnstile cabinets either side of each lane: brushed steel body on a
+    # black plinth, a sloped console with the card target and a lit status
+    # panel, and a blue band along each side.
     for i in range(7):
         x = gx + (i - 3) * 1.41
-        k.box('stainless', (x - 0.14, 0.0, gz - 0.62), (x + 0.14, 0.95, gz + 0.62))
-        k.box('black', (x - 0.15, 0.95, gz - 0.62), (x + 0.15, 1.0, gz + 0.62))
-        k.box('reader', (x - 0.12, 1.0, gz - 0.35), (x + 0.12, 1.05, gz - 0.1))
+        k.box('black', (x - 0.16, 0.0, gz - 0.64), (x + 0.16, 0.08, gz + 0.64))
+        k.box('stainless', (x - 0.14, 0.08, gz - 0.62), (x + 0.14, 0.9, gz + 0.62))
+        for d in (-1, 1):
+            k.box('blue', (x + d * 0.141 - 0.002, 0.62, gz - 0.6), (x + d * 0.141 + 0.002, 0.7, gz + 0.6))
+        k.hexa(['black'] * 6, [(x - 0.15, 0.9, gz - 0.64), (x + 0.15, 0.9, gz - 0.64), (x + 0.15, 0.9, gz + 0.64),
+                               (x - 0.15, 0.9, gz + 0.64), (x - 0.15, 1.0, gz - 0.64), (x + 0.15, 1.0, gz - 0.64),
+                               (x + 0.15, 1.06, gz + 0.64), (x - 0.15, 1.06, gz + 0.64)])
+        k.box('reader', (x - 0.11, 1.0, gz + 0.12), (x + 0.11, 1.07, gz + 0.42))
+        k.box('screen', (x - 0.06, 1.071, gz + 0.18), (x + 0.06, 1.075, gz + 0.36))
+        k.box('screen', (x - 0.07, 0.97, gz - 0.645), (x + 0.07, 1.0, gz - 0.641))
     k.box('stainless', (gx - 4.4, 0.0, gz - 0.05), (gx - 4.35, 1.05, gz + 0.05))
     # Paid-side railing from the last cabinet to the south wall.
     k.box('stainless', (gx + 4.25, 0.95, gz - 0.03), (21.2, 1.0, gz + 0.03))
@@ -785,6 +844,14 @@ def interior(k, inner):
     k.box('glass', (bx0, 1.1, bz1 - 0.02), (bx1, 2.3, bz1))
     k.box('glass', (bx0, 1.1, bz0), (bx0 + 0.02, 2.3, bz1))
     k.box('wood', (bx0 - 0.05, 2.3, bz0 - 0.05), (bx1 + 0.05, 2.55, bz1 + 0.05))
+    # Posters above the wainscot on the north-east wall.
+    for j, z in enumerate((11.6, 23.6, 25.9)):
+        xw = 7.9 - 0.4 * (z - 9.1) / 19.5 + 0.4
+        k.box('black', (xw - 0.01, 1.32, z - 0.34), (xw + 0.03, 2.58, z + 0.34))
+        u0, u1 = (j + 1) / 6, (j + 2) / 6
+        k.quad('posters', [(xw + 0.032, 1.36, z + 0.3), (xw + 0.032, 1.36, z - 0.3),
+                           (xw + 0.032, 2.54, z - 0.3), (xw + 0.032, 2.54, z + 0.3)],
+               ((u0, 0), (u1, 0), (u1, 1), (u0, 1)))
     # Fare machines on the north-east wall.
     for z in (18.4, 19.6, 20.8):
         k.box('vend', (8.25, 0.0, z - 0.5), (8.95, 1.85, z + 0.5))

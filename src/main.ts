@@ -56,6 +56,10 @@ pack()
 scene.add(train)
 train.position.set(level.train.x, level.train.y, level.train.title)
 level.attach({ train, gates })
+if (level.far) {
+  cam.far = level.far
+  cam.updateProjectionMatrix()
+}
 hands.add(...guns.map((b) => b.g))
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
