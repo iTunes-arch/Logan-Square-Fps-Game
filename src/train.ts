@@ -1,3 +1,4 @@
+import { patina } from './city'
 import { distress } from './finish'
 import * as T from 'three'
 import {
@@ -159,6 +160,9 @@ const tint = texture(256, 256, (c, w, h) => {
 })
 distress(brushed, 3, 1, 0.33)
 distress(ribbed, 3, 2, 0.21)
+patina(brushed, 3, 1, 0.68)
+patina(ribbed, 3, 1, 0.52)
+patina(enamel, 3, 1, 0.38)
 distress(enamel, 3, 1, 0.2)
 const interiorLED = label(
   'NEXT   •   CALIFORNIA',
@@ -566,6 +570,37 @@ export function buildTrain() {
         0.023,
       )
     rod(body, silver, [k * 0.326, 0.34, 0.242], [k * 0.326, 1.37, 0.242], 0.014)
+  }
+  // Reflective sill, fluted roof, small roof seams and corner trim.
+  for (let i = 0; i < 4; i++) {
+    const z = -7.3 - 14.6 * i
+    for (const k of [-1, 1]) {
+      box(body, brushed, k * 1.265, 2.94, z, 0.136, 0.112, 14.26)
+      box(body, 0x182337, k * 1.373, 0.045, z, 0.074, 0.142, 14.15)
+      for (let j = 0; j < 6; j++)
+        box(
+          body,
+          0x9eacb6,
+          k * (0.37 + 0.142 * j),
+          3.014,
+          z,
+          0.052,
+          0.048,
+          14.12,
+        )
+      for (let j = 0; j < 10; j++)
+        box(
+          body,
+          0x405261,
+          k * 0.755,
+          3.023,
+          z + 1.4 * (j - 4.5),
+          1.122,
+          0.014,
+          0.032,
+        )
+    }
+    box(body, brushed, 0, 3.028, z, 0.58, 0.08, 13.99)
   }
   batchHalos(train)
   bake(body)

@@ -36,6 +36,23 @@ export const portraits = Promise.all(
     atlas.needsUpdate = true
   }),
 )
+// Use a patch of the same weathered skin for the close-up fingers.
+portraits.then(() => {
+  ctx.drawImage(
+    atlas.image as HTMLCanvasElement,
+    154,
+    46,
+    135,
+    91,
+    1852,
+    1920,
+    152,
+    110,
+  )
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(2005, 1920, 43, 128)
+  atlas.needsUpdate = true
+})
 const cloth = new T.MeshLambertMaterial({ map: atlas, vertexColors: true })
 // Overhead light pools change the character tint and rim as each walks
 // through the coffered bays. No screen-space pass or real-time shadow map.
@@ -73,7 +90,9 @@ cloth.onBeforeCompile = (shader) => {
  float rim=1.-abs(dot(normalize(transformedNormal),normalize(mvPosition.xyz)));
  vColor.rgb*=mix(vec3(.61,.79,1.08),vec3(1.53,1.31,1.09),warm);
  vColor.rgb+=vec3(.17,.32,.46)*rim*rim*rim*min(1.,vColor.r*3.);
- if(expression.w<0.)vColor.rgb=mix(vColor.rgb,vec3(.1,2.4,4.),.58);
+ float cool=smoothstep(.88,1.8,actorPoint.x)*smoothstep(-16.,-3.,actorPoint.z);
+ vColor.rgb+=vec3(.19,.137,.074)*cool*max(0.,transformedNormal.y);
+ vColor.rgb*=mix(.52,1.,smoothstep(.0,.48,actorPoint.y-clamp(actorPoint.z*.5,.0,4.)));
 
  `,
   )
@@ -91,7 +110,8 @@ export function lightCrowd(scene: T.Scene) {
 }
 type Ring = [number, number, number, number?, number?, number?] // height, half-width, depth, forward offset, side offset, occlusion
 type UV = (x: number, y: number, z: number) => [number, number]
-const clothUV: UV = (x, y) => [0.966 + x * 0.012, 0.028 + y * 0.012]
+const clothUV: UV = (x, y) => [0.988 + x * 0.005, 0.028 + y * 0.012]
+const handUV: UV = (x, t) => [0.943 + 0.035 * x, 0.015 + 0.043 * t]
 const denim: UV = (x, t) => [0.56 + 0.048 * x, 0.26 + 0.206 * t]
 const boots: UV = (x, t) => [0.83 + 0.065 * x, 0.042 + t * 0.146]
 const calf: UV = (x, t) => [0.8125 + 0.05 * x, 0.26 + 0.227 * t]
@@ -247,7 +267,7 @@ function head(style: number, enemy: boolean) {
           [0.178, 0.003, 0.003, 0.094, dx],
         ],
         0xffffff,
-        () => [0.966, 0.031],
+        () => [0.988, 0.031],
         8,
       )
     }
@@ -281,6 +301,92 @@ function head(style: number, enemy: boolean) {
         ],
         0x241d1c,
       )
+  }
+  if (enemy && style === 1) {
+    // Ribbed knit cap and turned hem.
+    h.section(
+      [
+        [0.192, 0.091, 0.105, -0.012],
+        [0.202, 0.105, 0.112, -0.014],
+        [0.238, 0.101, 0.113, -0.014],
+        [0.269, 0.086, 0.097, -0.02],
+        [0.303, 0.037, 0.049, -0.04],
+        [0.311, 0.004, 0.008, -0.042],
+      ],
+      0x635960,
+      denim,
+      30,
+    )
+    h.section(
+      [
+        [0.194, 0.103, 0.112, -0.013],
+        [0.198, 0.109, 0.119, -0.013],
+        [0.228, 0.108, 0.119, -0.013],
+        [0.233, 0.102, 0.111, -0.013],
+      ],
+      0x9c9192,
+      denim,
+      32,
+    )
+  }
+  if (enemy && style === 3) {
+    // Faded canvas baseball cap with a curved peak and top button.
+    h.section(
+      [
+        [0.198, 0.093, 0.112, -0.012],
+        [0.204, 0.103, 0.124, -0.008],
+        [0.22, 0.104, 0.121, -0.007],
+        [0.266, 0.089, 0.094, -0.011],
+        [0.293, 0.041, 0.045, -0.009],
+        [0.297, 0.006, 0.007],
+      ],
+      0x996844,
+      denim,
+      30,
+    )
+    h.section(
+      [
+        [0.192, 0.085, 0.079, 0.105],
+        [0.197, 0.097, 0.093, 0.105],
+        [0.202, 0.098, 0.095, 0.105],
+        [0.207, 0.087, 0.079, 0.097],
+      ],
+      0x3d332e,
+      clothUV,
+      24,
+    )
+    h.section(
+      [
+        [0.295, 0.012, 0.012],
+        [0.302, 0.01, 0.01],
+        [0.305, 0.003, 0.003],
+      ],
+      0x473429,
+      clothUV,
+      12,
+    )
+  }
+  if ((enemy && style === 2) || !enemy) {
+    const shade = enemy ? 0x302522 : [0x291d15, 0x211916, 0x29201c][style]
+    const tufts = style === 1 ? 24 : 16
+    for (let i = 0; i < tufts; i++) {
+      const a = (i * 6.283) / tufts,
+        x = 0.084 * Math.sin(a),
+        z = 0.086 * Math.cos(a) - 0.012
+      const edge = 0.151 + 0.081 * Math.cos(a) + 0.009 * Math.sin(i * 3.1)
+      h.section(
+        [
+          [edge, 0.006, 0.007, z, x],
+          [edge + 0.029, 0.018, 0.02, z, x],
+          [0.236, 0.023, 0.022, z * 0.92, x * 0.92],
+          [0.276 + 0.009 * Math.sin(i * 11), 0.028, 0.029, z * 0.54, x * 0.62],
+          [0.297 + 0.008 * Math.sin(i * 8), 0.004, 0.004, z * 0.18, x * 0.26],
+        ],
+        shade,
+        clothUV,
+        7,
+      )
+    }
   }
   const m = h.finish()
   m.geometry.userData.face = true
@@ -349,6 +455,95 @@ function body(style: number, enemy: boolean) {
     ],
     skin,
   )
+  // Raise the collars off the painted cloth. The same torso batch carries
+  // a commuter bag, canvas straps and the folds of a loose hood.
+  const fabricColor = [0x733d37, 0x8191ab, 0x747158, 0xbb7641][chest]
+  for (const k of [-1, 1]) {
+    s.section(
+      [
+        [0.431, 0.006, 0.007, 0.15, k * 0.063],
+        [0.481, 0.036, 0.019, 0.135, k * 0.083],
+        [0.526, 0.047, 0.038, 0.096, k * 0.097],
+        [0.565, 0.043, 0.055, 0.043, k * 0.086],
+        [0.59, 0.026, 0.042, 0.021, k * 0.082],
+      ],
+      fabricColor,
+      denim,
+      10,
+    )
+  }
+  if (chest === 1 || (!enemy && style === 2)) {
+    s.section(
+      [
+        [0.138, 0.111, 0.037, -0.157],
+        [0.159, 0.179, 0.086, -0.17],
+        [0.205, 0.184, 0.099, -0.174],
+        [0.38, 0.166, 0.111, -0.164],
+        [0.454, 0.148, 0.093, -0.155],
+        [0.486, 0.114, 0.067, -0.151],
+        [0.489, 0.016, 0.023, -0.15],
+      ],
+      0x6e6359,
+      calf,
+      18,
+    )
+    for (const k of [-1, 1]) {
+      const dx = k * 0.134
+      s.section(
+        [
+          [0.156, 0.021, 0.018, 0.091, k * 0.163],
+          [0.23, 0.024, 0.016, 0.123, k * 0.146],
+          [0.36, 0.027, 0.019, 0.149, dx],
+          [0.462, 0.028, 0.021, 0.142, dx],
+          [0.512, 0.029, 0.029, 0.107, dx],
+          [0.547, 0.032, 0.07, 0.018, dx],
+          [0.532, 0.033, 0.052, -0.088, dx],
+        ],
+        0x5b4d45,
+        clothUV,
+        10,
+      )
+      s.section(
+        [
+          [0.303, 0.03, 0.022, 0.142, dx],
+          [0.307, 0.033, 0.026, 0.142, dx],
+          [0.34, 0.033, 0.027, 0.142, dx],
+          [0.345, 0.023, 0.015, 0.142, dx],
+        ],
+        0x303237,
+        clothUV,
+        8,
+      )
+    }
+  } else if (chest === 2) {
+    s.section(
+      [
+        [0.327, 0.04, 0.015, -0.149],
+        [0.383, 0.144, 0.056, -0.136],
+        [0.461, 0.201, 0.081, -0.106],
+        [0.524, 0.194, 0.097, -0.093],
+        [0.575, 0.118, 0.071, -0.069],
+        [0.588, 0.04, 0.013, -0.044],
+      ],
+      0x676957,
+      denim,
+      18,
+    )
+  }
+  if (chest === 3) {
+    for (const k of [-1, 1])
+      s.section(
+        [
+          [0.211, 0.027, 0.013, 0.137, k * 0.103],
+          [0.331, 0.027, 0.017, 0.145, k * 0.108],
+          [0.453, 0.027, 0.015, 0.151, k * 0.118],
+          [0.519, 0.025, 0.017, 0.096, k * 0.119],
+        ],
+        0xbcb8a4,
+        clothUV,
+        8,
+      )
+  }
   const torso = G()
   torso.add(s.finish())
   const skull = head(style, enemy)
@@ -467,19 +662,34 @@ function body(style: number, enemy: boolean) {
         [-0.269, 0.037, 0.03],
         [-0.22, 0.034, 0.032, 0, 0, 0.62],
       ],
-      skin,
+      enemy ? 0xc5bdab : 0xf0cbab,
+      handUV,
     )
     for (let j = -2; j < 2; j++) {
       const dx = (j + 0.5) * 0.021
       lower.section(
         [
-          [-0.426 + Math.abs(dx) * 0.64, 0.006, 0.007, 0.052, dx * 1.44],
-          [-0.401, 0.009, 0.011, 0.031, dx * 1.32],
+          [
+            -0.421 + Math.abs(dx) * 0.74,
+            0.003,
+            0.004,
+            0.062 + dx * 0.21,
+            dx * 1.34,
+          ],
+          [
+            -0.415 + Math.abs(dx) * 0.6,
+            0.008,
+            0.009,
+            0.052 + dx * 0.32,
+            dx * 1.34,
+            0.72,
+          ],
+          [-0.396, 0.01, 0.011, 0.028 + dx * 0.2, dx * 1.23, 0.85],
           [-0.374, 0.01, 0.013, 0.016, dx * 1.23],
           [-0.333, 0.012, 0.014, 0.011, dx],
         ],
-        skin,
-        clothUV,
+        enemy ? 0xb1a297 : 0xf6ccad,
+        handUV,
         7,
       )
     }
@@ -489,8 +699,8 @@ function body(style: number, enemy: boolean) {
         [-0.331, 0.013, 0.017, 0.045, -k * 0.049],
         [-0.296, 0.017, 0.016, 0.014, -k * 0.03],
       ],
-      skin,
-      clothUV,
+      enemy ? 0xb1a297 : 0xf6ccad,
+      handUV,
       8,
     )
     const elbow = lower.finish()
@@ -499,12 +709,17 @@ function body(style: number, enemy: boolean) {
   }
   panel(root, shade, 0, 0.028, 0, 1.64, 1.28, 0, -half)
   panel(root, shade, 0, 0.026, 0, 0.79, 1.44, 0, -half)
+  if (enemy) {
+    const w = [0.99, 1.09, 0.9, 1.03][style],
+      h = [1, 0.963, 1.036, 0.982][style]
+    root.scale.set(w, h, w)
+  }
   root.userData = { style, enemy }
   return root
 }
 const models = Array.from({ length: 7 }, (_, i) => body(i % 4, i < 4))
 export function person(i: number) {
-  return models[i > 3 ? 4 + ((i - 5) % 3) : i].clone()
+  return models[i].clone()
 }
 function groundShade(g: T.Group) {
   const cast = g.children[6]
@@ -534,36 +749,44 @@ export function animate(g: T.Group, phase: number, strike = 0) {
   const sway = Math.cos(phase),
     step = Math.sin(phase),
     style = g.userData.style
-  torso.position.y = 0.882 + 0.024 * Math.sin(2 * phase)
+  const limp = [0, 0.19, 0.077, 0.24][style],
+    lurch = Math.sin(phase * 0.5 + style)
+  torso.position.y =
+    0.887 + 0.031 * Math.sin(2 * phase) - limp * 0.18 * Math.max(0, step)
+  torso.position.x = 0.024 * sway + limp * 0.16 * lurch
   torso.rotation.set(
-    0.21 + 0.038 * step + 0.1 * strike,
-    0.127 * sway,
-    0.079 * step,
+    0.17 + limp * 0.51 + 0.057 * step + 0.18 * strike,
+    0.16 * sway + 0.06 * lurch,
+    0.079 * step + limp * 0.34 * sway,
   )
   skull.rotation.set(
-    -0.171 + 0.064 * sway,
-    -0.099 * sway,
+    -0.161 - limp * 0.41 + 0.083 * sway + 0.032 * Math.sin(3 * phase),
+    -0.17 * sway + 0.075 * Math.sin(0.7 * phase),
     (style % 2 ? -0.13 : 0.129) + 0.055 * step,
   )
   for (const [i, leg] of [l, r].entries()) {
     const sign = i ? 1 : -1
-    leg.rotation.x = 0.421 * sway * sign - 0.087
+    leg.rotation.x = (0.465 - (i ? limp : 0)) * sway * sign - 0.14
     leg.rotation.z = sign * 0.041
-    leg.children[1].rotation.x = 0.083 + 0.65 * Math.max(0, step * sign)
+    leg.children[1].rotation.x =
+      0.09 + (0.75 - 0.54 * limp) * Math.max(0, step * sign)
   }
   for (const [i, arm] of [a, b].entries()) {
     const sign = i ? 1 : -1
     arm.position.y = torso.position.y + 0.425 + sign * step * 0.021
     arm.position.z = 0.087 - sign * sway * 0.046
     arm.rotation.set(
-      -1.09 -
-        strike * 0.56 +
-        sign * sway * 0.31 +
+      [-0.88, -0.61, -1.04, -0.46][style] +
+        (i === style % 2 ? 0.11 : 0) -
+        strike * 0.91 +
+        sign * sway * 0.44 +
         (i === style % 2 ? 0.181 : -0.135),
       sign * 0.09,
-      sign * (0.19 + 0.118 * step),
+      sign * (0.158 + 0.101 * step + limp * 0.23),
     )
-    arm.children[1].rotation.x = -0.434 - 0.143 * Math.sin(phase + sign)
+    arm.children[1].rotation.x =
+      -0.43 - 0.239 * Math.sin(phase + sign) - 0.17 * limp
+    arm.children[1].rotation.z = 0.16 * sign * Math.cos(phase * 0.75)
   }
 }
 export function idle(g: T.Group, t: number, fear = 0) {
@@ -605,6 +828,11 @@ export function idle(g: T.Group, t: number, fear = 0) {
     a.children[1].rotation.x = -1.67
     b.rotation.x = -0.12
   }
+  const weight = Math.sin(t * 0.72 + style)
+  torso.position.x = 0.024 * weight
+  g.children[1].rotation.x = 0.075 * weight
+  g.children[3].rotation.x = -0.079 * weight
+  torso.rotation.y = 0.084 * weight
   torso.rotation.z = 0.043 * (style - 1) + 0.028 * breath
   torso.position.y -= stress * 0.085
   torso.rotation.x = 0.08 + stress * 0.24

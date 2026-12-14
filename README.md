@@ -2,20 +2,23 @@
 
 [Play the browser build](https://itunes-arch.github.io/Logan-Square-Fps-Game/)
 
-An unofficial, fictional survival game set at the Kedzie end of Chicago’s Logan Square Blue Line station. Keep at least one of three survivors alive upstairs. Every cleared wave restores up to 25 health, recharges all four projectors and sends another train.
+An unofficial, fictional survival game set at the Kedzie end of Chicago’s Logan Square Blue Line station. Keep at least one of three survivors alive upstairs. Every cleared wave restores up to 25 health, restocks all four weapons and sends another train.
 
 ## Controls
 
-Use WASD to move, Shift to sprint, mouse or arrows to look, Space to jump, left click or F to fire, right click or Q for the sight, R to recharge, 1–4 to switch and P or Escape to pause. Keyboard and mouse are recommended. Settings include resolution, adaptive scaling, anti-aliasing, sensitivity and frame times.
+Use WASD to move, Shift to sprint, mouse or arrows to look, Space to jump, left click or F to fire, right click or Q for the sight, R to reload, 1–4 to switch and P or Escape to pause. Keyboard and mouse are recommended. Settings include resolution, adaptive scaling, anti-aliasing, sensitivity and frame times.
 
 The three survivors stand on the street side of the mezzanine gates. Walk into any of six lanes to push the arm through one turn in either direction. Each lane rotates independently. The infected choose lanes and can break obstructions on their way upstairs.
 
-| Key | Projector | Effect |
-| --- | --- | --- |
-| 1 | Pulse | Rapid energy pulses |
-| 2 | Arc | Higher damage and magnification |
-| 3 | Relay | Lightning jumps to up to three additional enemies |
-| 4 | Rime | Expanding frost field slows nearby zombies for three seconds |
+## V5 gallery and graphics
+
+[Play on Ultra](https://itunes-arch.github.io/Logan-Square-Fps-Game/?quality=ultra&v=5) · [Compare the four in-game models](docs/v5/README.md)
+
+![Logan Square V5 on the stairs](docs/v5/platform.jpg)
+
+Keys 1–4 select Ashland, Ridge, Union and Wabash. All four are original fictional models made in Blender with a shared material atlas and baked vertex occlusion. The first two have in-world red dots. The camera models are exported together as a meshopt-compressed GLB. The walnut, steel, leather, canvas, station materials and new local poster art use original generated textures. Track and gate details, the new fare machines and hats are procedural geometry.
+
+Ultra renders up to 1080p, including on lower-resolution screens. High targets up to 768p. Adaptive resolution can reduce either target when frame times rise. The higher settings include depth-based contact shading, planar reflections and light bloom. The quality links set the initial mode for that launch without changing saved preferences.
 
 ## Visual references and scope
 
@@ -38,7 +41,7 @@ To compare performance on the target device, enable Frame statistics, disable ad
 
 Run Build and verify manually on main to publish to GitHub Pages. Setting the Actions variable PAGES_ENABLED to true also enables automatic deployments on main pushes. The public site exposes only the built app. The workflow also uploads Logan-Square-web. Extract the ZIP into a directory named Logan-Square-Fps-Game and serve its parent directory over localhost. Direct file opening is unsupported.
 
-### V4 lighting and materials
+### Lighting and materials
 
 The platform, mezzanine and stairwell use an offline 2048² lightmap. The baker traces soft area shadows and ambient occlusion and estimates the color of indirect illumination. The mural is original generated artwork. The street diagrams and assistance points are illustrative scenery. High resolution adds a reduced-resolution planar reflection and a soft glow filter. Only the nearest floor is reflected, with updates spread across frames. At lower resolutions the floor uses analytical highlights. Frame Stats includes the extra draw calls on frames with captures.
 

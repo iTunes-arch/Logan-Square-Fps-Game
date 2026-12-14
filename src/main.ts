@@ -1,10 +1,9 @@
 import { stationSound } from './ambience'
-import { setBounce } from './props'
+import { setBounce, modelsReady, guns, arsenal } from './props'
 import { capture } from './reflection'
 import { cinema } from './cinema'
 import { environmentTick } from './station'
 import { updateReflections } from './finish'
-import { arsenal, emitter, energyFX } from './energy'
 import { makeGates, gateZ, laneX } from './gates'
 import { portraits } from './people'
 import './style.css'
@@ -12,7 +11,7 @@ import * as T from 'three'
 import { halo, rnd } from './art'
 import { station, props, surface, walls } from './station'
 import { buildTrain, train, stops, openDoors } from './train'
-import { person, animate, blaster, crowd, idle, lightCrowd } from './actors'
+import { person, animate, crowd, idle, lightCrowd } from './actors'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -43,8 +42,6 @@ let vy = 0,
   landing = 0
 buildTrain()
 scene.add(train)
-const energy = energyFX(scene)
-const guns = [blaster(0), blaster(1), emitter(2), emitter(3)]
 hands.add(...guns.map((b) => b.g))
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -58,7 +55,9 @@ function resize() {
   cam.updateProjectionMatrix()
   view.updateProjectionMatrix()
   const size = Math.min(
-    h * devicePixelRatio,
+    mode !== 'title' && +input('quality').value === 1080
+      ? 1080
+      : h * devicePixelRatio,
     (mode === 'title' ? 900 : +input('quality').value) * scale,
   )
   render.setSize(Math.round((w / h) * size), Math.round(size), false)
@@ -82,15 +81,47 @@ for (const id of settings) {
     resize()
   }
 }
+// Quality links apply to this launch and leave the saved preference intact.
+const requested = new URLSearchParams(location.search).get('quality')
+if (requested === 'ultra' || requested === 'high') {
+  input('quality').value = requested === 'ultra' ? '1080' : '768'
+}
 resize()
 window.onresize = resize
 let sound = localStorage.getItem('sound') !== 'off',
   ac: AudioContext | undefined
 el('audio').classList.toggle('off', !sound)
 let ambience: ReturnType<typeof stationSound> | undefined
+let ambienceSend: GainNode | undefined
+let noiseBed: AudioBuffer | undefined
 function initAudio() {
   ac ??= new AudioContext()
   ambience ??= stationSound(ac)
+  if (!ambienceSend) {
+    ambienceSend = ac.createGain()
+    // Short tiled-wall reflections and a darker tail for the tunnel.
+    for (const [time, gain, cutoff] of [
+      [0.046, 0.15, 4200],
+      [0.091, 0.105, 2750],
+      [0.179, 0.069, 1630],
+      [0.267, 0.046, 910],
+    ]) {
+      const delay = ac.createDelay(),
+        filter = ac.createBiquadFilter(),
+        level = ac.createGain()
+      delay.delayTime.value = time
+      level.gain.value = gain
+      filter.frequency.value = cutoff
+      ambienceSend
+        .connect(delay)
+        .connect(filter)
+        .connect(level)
+        .connect(ac.destination)
+    }
+    noiseBed = ac.createBuffer(1, Math.ceil(ac.sampleRate * 7), ac.sampleRate)
+    const data = noiseBed.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  }
   void ac.resume()
 }
 function fx(
@@ -107,23 +138,17 @@ function fx(
   amp.gain.setValueAtTime(volume, t)
   amp.gain.exponentialRampToValueAtTime(0.0001, t + time)
   amp.connect(ac.destination)
+  if (ambienceSend) amp.connect(ambienceSend)
   if (noise) {
-    const b = ac.createBuffer(
-        1,
-        Math.ceil(time * ac.sampleRate),
-        ac.sampleRate,
-      ),
-      data = b.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
     const src = ac.createBufferSource(),
       filter = ac.createBiquadFilter()
-    src.buffer = b
+    src.buffer = noiseBed!
     filter.type = 'lowpass'
     filter.frequency.setValueAtTime(freq, t)
     filter.frequency.exponentialRampToValueAtTime(to, t + time)
     src.connect(filter)
     filter.connect(amp)
-    src.start(t)
+    src.start(t, Math.random() * 0.88, time)
   } else {
     const osc = ac.createOscillator()
     osc.type = 'triangle'
@@ -156,6 +181,8 @@ el('help').onclick = () => dialog('keys')
 el('close').onclick = () => dialog('')
 const survivors = [-1, 0, 1].map((i) => {
   const g = person(i + 5)
+  if (import.meta.env.DEV && g.userData.enemy)
+    throw new Error('Invalid survivor model')
   scene.add(g)
   g.position.set(i * 1.85, 4, 17.93 + Math.abs(i) * 0.29)
   g.rotation.y = Math.PI
@@ -186,7 +213,6 @@ const pool = Array.from({ length: 20 }, (_, i) => {
     speed: 0,
     gate: -1,
     passage: 0,
-    winter: 0,
     spawn: 0,
     hurt: 0,
     cool: 0,
@@ -199,8 +225,8 @@ const updateCrowd = crowd(scene, [
   ...survivors.map((s) => s.g),
 ])
 const pieces = new T.InstancedMesh(
-  new T.BoxGeometry(),
-  new T.MeshBasicMaterial(),
+  new T.IcosahedronGeometry(0.69),
+  new T.MeshLambertMaterial({ flatShading: true }),
   70,
 )
 pieces.frustumCulled = false
@@ -230,7 +256,13 @@ function burst(p: T.Vector3, n: number, color: number) {
     b.m.position.copy(p)
     b.m.visible = true
     b.color.setHex(color)
-    b.m.scale.set(0.02 + rnd() * 0.045, 0.04 + rnd() * 0.105, 0.035)
+    const debris = color !== 0x913124
+    b.m.scale.set(
+      0.013 + rnd() * 0.042,
+      0.024 + rnd() * (debris ? 0.129 : 0.038),
+      debris ? 0.014 : 0.022,
+    )
+    b.m.rotation.set(rnd() * 4, rnd() * 4, rnd() * 4)
     b.life = 0.28 + rnd() * 0.54
     b.vel.set((rnd() - 0.5) * 4, rnd() * 4, (rnd() - 0.5) * 4)
   }
@@ -253,6 +285,8 @@ let yaw = 0,
   right = false,
   aim = 0,
   weapon = 0,
+  switchTime = 0,
+  stride = 0,
   shot = 0,
   kick = 0,
   reload = 0,
@@ -296,19 +330,18 @@ function spawn() {
     e.target = i % 3
     e.gate = -1
     e.passage = e.target * 2 + (Math.floor(i / 3) % 2)
-    e.winter = 0
     e.phase = i
     e.cool = 0.7
     e.hurt = 0
     e.spawn = Math.floor(i / 4) * 1.28 + (i % 4) * 0.18 + 0.46
     e.g.scale.y = 0.93 + rnd() * 0.13
+    e.g.children[5].visible = e.g.children[6].visible = true
     e.g.rotation.set(0, -Math.PI / 2, 0)
     e.g.position.set(4.83, 0, train.position.z + stops[i % 4])
     e.speed = 1.32 + Math.min(round * 0.14, 1.74) + rnd() * 0.47
   })
 }
 function reset() {
-  energy.tick(1)
   walker.gate = -1
   gates.reset()
   vy = landing = 0
@@ -317,6 +350,7 @@ function reset() {
   kills = 0
   round = 0
   weapon = 0
+  switchTime = 0
   shot = kick = reload = aim = damage = hit = move = 0
   ammo.splice(0, caps.length, ...caps)
   player.set(0, 1.35, 2.7)
@@ -429,11 +463,12 @@ window.onmouseup = (e) => {
   if (e.button === 0) fire = false
   if (e.button === 2) right = false
 }
-function recharge() {
+function refill() {
   if (reload <= 0 && ammo[weapon] < caps[weapon]) {
     reload = 1.3
-    fx(240, 840, 0.57, 0.13)
-    fx(450, 240, 0.22, 0.09, false, 1)
+    fx(2650, 220, 0.17, 0.22, true, 0.12)
+    fx(1200, 260, 0.15, 0.19, true, 0.69)
+    fx(3380, 250, 0.105, 0.21, true, 0.94)
   }
 }
 window.onkeydown = (e) => {
@@ -457,8 +492,9 @@ window.onkeydown = (e) => {
     }
   }
   if (['Escape', 'KeyP'].includes(e.code)) change('pause')
-  if (e.code === 'KeyR') recharge()
+  if (e.code === 'KeyR') refill()
   if (/^Digit[1-4]$/.test(e.code)) {
+    switchTime = 0.25
     weapon = Number(e.code.slice(-1)) - 1
     banner(arsenal[weapon].name, 0.82)
     reload = 0
@@ -541,11 +577,13 @@ function walk(dt: number) {
   if (Math.floor(move / Math.PI) !== lastFoot) {
     lastFoot = Math.floor(move / Math.PI)
     fx(310, 90, 0.17, 0.21, true)
+    fx(920 + Math.random() * 240, 240, 0.117, 0.093, true, 0.023)
+    if (player.z > 0 && player.z < 8) fx(127, 74, 0.24, 0.056, false, 0.032)
   }
   cam.position.copy(player)
   cam.position.y += 1.59 + Math.sin(move) * 0.03 - landing
   if (Math.abs(player.x) < 2.25 && Math.abs(player.z - gateZ) < 1.1) {
-    const clear = 5.98 + Math.max(0, Math.abs(player.z - gateZ) - 0.26) * 1.2
+    const clear = 5.9 + Math.max(0, Math.abs(player.z - gateZ) - 0.58) * 1.8
     cam.position.y = Math.min(cam.position.y, clear)
   }
   cam.rotation.set(pitch + kick * 0.011, yaw, 0, 'YXZ')
@@ -554,21 +592,18 @@ function walk(dt: number) {
 }
 function shoot() {
   if (!ammo[weapon]) {
-    recharge()
+    refill()
     return
   }
   ammo[weapon]--
   shot = arsenal[weapon].delay
   flash.material.color.setHex(arsenal[weapon].color)
   kick = 1
-  if (weapon > 1) {
-    fx(weapon === 2 ? 150 : 1770, weapon === 2 ? 1860 : 118, 0.52, 0.25)
-    fx(3900, 450, 0.56, 0.35, true)
-  } else {
-    fx(190, 31, 0.24, 0.45)
-    fx(5600, 280, 0.24, 0.44, true)
-    fx(1400, 135, 0.42, 0.15, true, 0.058)
-  }
+  const soundProfile = [1, 0.78, 0.63, 1.34][weapon]
+  fx(170 * soundProfile, 34, 0.28, 0.37)
+  fx(6400 * soundProfile, 320, 0.245 / soundProfile, 0.49, true)
+  fx(1280, 120, 0.49, 0.14, true, 0.062)
+  fx(510, 64, 0.65, 0.092, true, 0.135)
   ray.origin.copy(cam.position)
   cam.getWorldDirection(ray.direction)
   let distance = 75,
@@ -622,8 +657,7 @@ function shoot() {
     e.hp -= amount
     e.hurt = 0.12
     hit = 0.13
-    if (weapon === 3) e.winter = 3.1
-    burst(p, 6, weapon < 2 ? 0xae382b : spec.color)
+    burst(p, 6, 0x913124)
     if (e.hp <= 0) {
       kills++
       e.fall = 0.64
@@ -639,31 +673,6 @@ function shoot() {
       fx(prop.glass ? 12000 : 2200, 400, 0.63, 0.43, true)
     }
   } else if (!enemy && distance < 75) burst(point, 4, 0xebcc88)
-  if (weapon >= 2) {
-    energy.start(weapon, point)
-    const start = v(0.18 * (1 - aim), -0.14, -0.69)
-      .applyQuaternion(cam.quaternion)
-      .add(cam.position)
-    energy.link(start, point)
-    const targets = pool.filter((e) => e !== enemy && e.hp > 0 && e.g.visible)
-    let from = point
-    const jumps = weapon === 2 ? 3 : targets.length
-    for (let i = 0; i < jumps && targets.length; i++) {
-      targets.sort(
-        (a, b) =>
-          a.g.position.distanceToSquared(from) -
-          b.g.position.distanceToSquared(from),
-      )
-      const next = targets.shift()!,
-        to = next.g.position.clone().add(v(0, 1, 0))
-      if (to.distanceTo(from) > (weapon === 2 ? 4.5 : 3.6)) continue
-      hurt(next, weapon === 2 ? 2 : 1, to)
-      if (weapon === 2) {
-        energy.link(from, to)
-        from = to
-      }
-    }
-  }
 }
 function updateWave(dt: number) {
   timer += dt
@@ -679,13 +688,31 @@ function updateWave(dt: number) {
     for (const e of pool) {
       if (e.fall > 0) {
         e.fall -= dt
-        e.g.rotation.x = -Math.min(1.51, (0.64 - e.fall) * 4)
+        const drop = T.MathUtils.smoothstep(0.64 - e.fall, 0, 0.52)
+        const side = e.g.userData.style % 2 ? 1 : -1
+        e.g.rotation.order = 'YXZ'
+        e.g.rotation.x = -1.32 * drop
+        e.g.rotation.z = side * 0.39 * drop
+        const [body, left, a, right, b] = e.g.children
+        body.rotation.x = 0.14 + 0.26 * drop
+        body.rotation.z = side * 0.19 * drop
+        left.rotation.x = -0.54 * drop
+        right.rotation.x = -0.27 * drop
+        a.rotation.x *= Math.exp(-dt * 6)
+        b.rotation.x *= Math.exp(-dt * 5)
+        a.rotation.z = -0.82 * drop
+        b.rotation.z = 0.55 * drop
+        if (e.fall < 0.23 && e.fall + dt >= 0.23) fx(156, 39, 0.31, 0.225, true)
+        e.g.children[5].visible = e.g.children[6].visible = drop < 0.22
         if (e.fall <= 0) e.g.visible = false
         continue
       }
       if (e.hp <= 0 || timer < e.spawn) continue
       const p = e.g.position
-      if (!e.g.visible) fx(156, 60, 0.8, 0.087, true)
+      if (!e.g.visible) {
+        fx(156, 60, 0.8, 0.087, true)
+        fx(590, 114, 0.57, 0.063, true, 0.24)
+      }
       e.g.visible = true
       if (!survivors[e.target].hp)
         e.target = survivors.findIndex((s) => s.hp > 0)
@@ -694,7 +721,6 @@ function updateWave(dt: number) {
         change('end')
         return
       }
-      e.winter = Math.max(0, e.winter - dt)
       const close =
         p.distanceTo(player) < 1.23 && (player.z - gateZ) * (p.z - gateZ) >= 0
       const goal = close ? player : survivor.g.position
@@ -722,9 +748,7 @@ function updateWave(dt: number) {
       e.cool -= dt
       const attacking = p.distanceTo(goal) < 1.14
       if (!attacking && e.hurt <= 0) {
-        const step = delta
-          .normalize()
-          .multiplyScalar(dt * e.speed * (e.winter > 0 ? 0.24 : 1))
+        const step = delta.normalize().multiplyScalar(dt * e.speed)
         for (const other of pool) {
           if (other === e || !other.g.visible || other.hp <= 0) continue
           const offset = p.clone().sub(other.g.position)
@@ -769,14 +793,12 @@ function updateWave(dt: number) {
           return
         }
       }
-      e.phase +=
-        dt * e.speed * (e.winter > 0 ? 0.24 : 1) * (attacking ? 7 : 4.4)
+      e.phase += dt * e.speed * (attacking ? 7 : 4.4)
       animate(
         e.g,
         e.phase,
         attacking ? Math.max(0, Math.sin((e.cool - 0.46) * 7.2)) : 0,
       )
-      e.g.userData.frost = e.winter > 0 ? 1 : 0
       if (e.hurt > 0) {
         e.g.children[0].rotation.x -= e.hurt * 2.2
         e.g.children[0].children[1].rotation.z += e.hurt * 1.7
@@ -796,7 +818,6 @@ function updateWave(dt: number) {
 }
 function play(dt: number) {
   gates.tick(dt)
-  energy.tick(dt)
   shot -= dt
   hit -= dt
   damage = Math.max(0, damage - dt * 1.9)
@@ -824,33 +845,73 @@ function play(dt: number) {
     idle(s.g, time + i * 3, Math.max(s.fear, threat ? 0.76 : 0.03))
     s.g.rotation.y = Math.PI + Math.sin(time * 1.6 + i * 3) * 0.13
   }
+  switchTime = Math.max(0, switchTime - dt)
+  const pace =
+    onFloor &&
+    (keys.has('KeyW') ||
+      keys.has('KeyS') ||
+      keys.has('KeyA') ||
+      keys.has('KeyD'))
+  stride = T.MathUtils.lerp(
+    stride,
+    pace ? (keys.has('ShiftLeft') ? 1 : 0.45) : 0,
+    1 - Math.exp(-9 * dt),
+  )
   const waist = 1 - aim,
-    dip = Math.sin((Math.max(0, reload) * Math.PI) / 1.3)
+    dip =
+      Math.sin((Math.max(0, reload) * Math.PI) / 1.3) +
+      0.83 * (switchTime / 0.25) ** 2
   guns.forEach(({ g }, i) => {
     g.visible = i === weapon
+    if (!g.visible) return
     g.position.set(
-      (0.242 + 0.009 * Math.sin(move / 2) + 0.0017 * Math.sin(1.98 * time)) *
+      ((i === 3 ? 0.17 : 0.203) +
+        (0.003 + 0.016 * stride) * Math.sin(move / 2) +
+        0.0017 * Math.sin(1.98 * time)) *
         waist,
-      (-0.136 + 0.0035 * Math.sin(move) + 0.002 * Math.cos(time * 2)) * waist -
+      (-0.121 +
+        (0.002 + 0.014 * stride) * Math.sin(move) -
+        stride * 0.029 +
+        landing * 0.34 +
+        0.002 * Math.cos(time * 2)) *
+        waist -
+        (i === 2 ? 0.026 : i === 3 ? 0.008 : 0) * aim -
         0.24 * dip +
         0.012 * kick,
-      -0.371 + 0.034 * aim + 0.026 * kick,
+      (i === 3 ? -0.58 : -0.34) +
+        (i === 1 ? 0.064 : 0.067) * aim +
+        0.027 * kick,
     )
     g.rotation.set(
       0.052 * kick + 0.075 * dip,
-      0.142 * waist + 0.34 * dip,
-      0.65 * dip + 0.008 * waist * Math.sin(move / 2),
+      (0.188 + 0.13 * stride) * waist + 0.34 * dip,
+      -0.48 * dip +
+        (0.035 - 0.155 * stride) * waist +
+        0.008 * waist * Math.sin(move / 2),
     )
   })
-  setBounce(player.x, player.z, kick)
+  setBounce(player.x, player.z, kick, yaw, aim)
   flash.visible = kick > 0.62
   flash.position
     .copy(guns[weapon].g.position)
-    .add(v(-waist * 0.115, -0.113, -0.85))
+    .add(
+      v(
+        0,
+        [-0.094, -0.098, -0.053, -0.066][weapon],
+        -[0.744, 0.84, 0.86, 0.39][weapon],
+      ).applyQuaternion(guns[weapon].g.quaternion),
+    )
   for (const b of chips)
     if (b.life > 0) {
       b.m.position.addScaledVector(b.vel, dt)
       b.vel.y -= 11 * dt
+      const base = surface(b.m.position.z) + 0.022
+      if (b.m.position.y < base && b.vel.y < 0) {
+        b.m.position.y = base
+        b.vel.y *= -0.29
+        b.vel.x *= 0.68
+        b.vel.z *= 0.68
+      }
       b.m.rotation.x += dt * 13
       b.life -= dt
       b.m.visible = b.life > 0
@@ -864,9 +925,9 @@ function play(dt: number) {
   }
   update(
     'wave',
-    'WAVE <strong>' +
+    '<small>WAVE</small><strong>' +
       String(round).padStart(2, '0') +
-      '</strong>   /   ' +
+      '</strong><i></i>' +
       kills +
       ' KILLS',
   )
@@ -879,13 +940,23 @@ function play(dt: number) {
         .map((s) => '<span><b style="width:' + s.hp + '%"></b></span>')
         .join(''),
   )
-  update('health', '+ <strong>' + hp + '</strong>')
+  update(
+    'health',
+    '<em>+</em><strong>' +
+      hp +
+      '</strong><span><b style="width:' +
+      hp +
+      '%;background:' +
+      (hp > 35 ? '#ddf4ff' : '#ff563e') +
+      '"></b></span>',
+  )
   update(
     'ammo',
-    arsenal[weapon].name +
-      ' &nbsp; ' +
+    '<small>' +
+      arsenal[weapon].name +
+      '</small>' +
       (reload > 0
-        ? 'CHARGING'
+        ? 'RELOADING'
         : '<strong>' + ammo[weapon] + '</strong> / ' + caps[weapon]),
   )
 }
@@ -902,6 +973,7 @@ function tick(now: number) {
     redraw = false
     pass.begin(time, input('smooth').checked)
     render.render(scene, cam)
+    pass.shade(cam)
     pass.finish()
     return
   }
@@ -935,6 +1007,7 @@ function tick(now: number) {
   capture(render, scene, cam, time, canvas.height > 600 && scale >= 0.88)
   pass.begin(time, input('smooth').checked)
   render.render(scene, cam)
+  pass.shade(cam)
   if (mode === 'play') {
     render.clearDepth()
     render.render(hands, view)
@@ -959,7 +1032,12 @@ function tick(now: number) {
         'p'
       const next = input('adaptive').checked
         ? T.MathUtils.clamp(
-            scale + (med > 36 ? -0.1 : med < 24 ? 0.05 : 0),
+            scale +
+              (med > 36 || sorted[Math.floor(0.95 * sorted.length)] > 49
+                ? -0.1
+                : med < 24 && sorted[Math.floor(0.95 * sorted.length)] < 34
+                  ? 0.05
+                  : 0),
             0.74,
             1,
           )
@@ -972,6 +1050,9 @@ function tick(now: number) {
   }
   pass.finish()
 }
-portraits
+Promise.all([portraits, modelsReady])
   .then(() => requestAnimationFrame(tick))
-  .catch(() => requestAnimationFrame(tick))
+  .catch((err) => {
+    console.error(err)
+    requestAnimationFrame(tick)
+  })

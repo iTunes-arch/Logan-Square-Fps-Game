@@ -53,10 +53,32 @@ test('offline cache includes all character and environment textures', () => {
     'posters',
     'mosaic',
     'radiance',
+    'chicago',
+    'city',
+    'heritage',
   ]) {
     const file = sw.match(
       new RegExp('assets/' + key + '-[a-zA-Z0-9_-]+\\.webp'),
     )?.[0]
     assert.ok(file && existsSync('dist/' + file), key)
+  }
+})
+
+test('V5 ships the complete foreground set, Ultra mode and the offline models', () => {
+  const html = read('index.html')
+  assert.match(html, /LOGAN SQUARE · V5/)
+  assert.match(html, /value="1080"/)
+  const file = read('sw.js').match(/assets\/heritage-[\w-]+\.glb/)?.[0]
+  assert.ok(file)
+  const model = readFileSync('dist/' + file)
+  assert.equal(model.readUInt32LE(0), 0x46546c67)
+  const json = JSON.parse(
+    model.subarray(20, 20 + model.readUInt32LE(12)).toString(),
+  )
+  for (const name of ['sleeve', 'look0', 'look1', 'look2', 'look3']) {
+    assert.ok(
+      json.nodes.some((n) => n.name === name),
+      name,
+    )
   }
 })

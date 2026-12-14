@@ -398,3 +398,97 @@ strong {
     width: 26px;
   }
 }
+
+/* The in-game readouts share the platform sign's condensed type and line blue. */
+#hud {
+  font:
+    700 12px Arial,
+    sans-serif;
+  letter-spacing: 0.095em;
+}
+#wave,
+#ammo,
+#health,
+#team {
+  background: linear-gradient(108deg, #051222ed, #091728a1);
+  border: 1px solid #bdddef30;
+  border-top: 2px solid #52bbff;
+  box-shadow: 0 4px 15px #030d1830;
+  padding: 7px 14px;
+  font-variant-numeric: tabular-nums;
+}
+#wave,
+#ammo,
+#health {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+}
+#hud small {
+  font:
+    700 11px Arial,
+    sans-serif;
+  letter-spacing: 0.14em;
+  color: #d1eaff;
+}
+#hud strong {
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: 0.012em;
+}
+#wave i {
+  height: 18px;
+  width: 1px;
+  background: #c2dfff70;
+  margin: 0 3px;
+}
+#health em {
+  font: bold 24px Arial;
+  color: #77d0ff;
+}
+#health span {
+  width: 63px;
+  height: 6px;
+  background: #fff3;
+}
+#health b {
+  display: block;
+  height: 100%;
+}
+#team {
+  padding: 10px 12px;
+}
+#team span {
+  width: 43px;
+  height: 5px;
+}
+#ammo small {
+  padding-right: 11px;
+  border-right: 1px solid #d8ebff5c;
+}
+#ammo {
+  color: #caddf1;
+}
+#ammo strong {
+  color: white;
+}
+#cross {
+  width: 4px;
+  height: 4px;
+}
+@media (max-width: 600px) {
+  #health span,
+  #wave i {
+    display: none;
+  }
+  #wave,
+  #ammo,
+  #health {
+    gap: 6px;
+    padding: 5px 8px;
+  }
+  #team span {
+    width: 30px;
+  }
+}

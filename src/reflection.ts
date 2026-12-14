@@ -4,8 +4,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js'
 // Capture one of the two terrazzo levels. Project the last capture in world
 // space between updates, so turning the camera doesn't drag the image.
 const mirror = new Reflector(new T.PlaneGeometry(), {
-  textureWidth: 384,
-  textureHeight: 216,
+  textureWidth: 512,
+  textureHeight: 288,
   multisample: 0,
   clipBias: 0.0003,
 })

@@ -1,3 +1,4 @@
+import { patina, bin, fittings, campaign } from './city'
 import {
   architecture,
   seating,
@@ -117,28 +118,15 @@ const brick = texture(1024, 1024, (c, w, h) => {
     '#242731',
     '#10141f',
   ])
-  for (let y = 0; y < h; y += 14)
-    for (let x = y % 28 ? -30 : 0; x < w; x += 44) {
-      c.fillStyle = 'rgba(230,218,192,' + rnd() * 0.13 + ')'
-      c.fillRect(x, y, 43, 13)
-      c.fillStyle = '#1918204f'
-      c.fillRect(x, y, 44, 1)
-      c.fillRect(x, y, 1, 14)
-    }
   for (let i = 0; i < 80; i++) {
     c.fillStyle = '#1f1b1608'
     c.fillRect(w * rnd(), 0, rnd() * 25, h * rnd())
   }
-  const light = c.createRadialGradient(512, 435, 1, 512, 435, 450)
-  light.addColorStop(0, '#fffef4bb')
-  light.addColorStop(0.48, '#c1eeff40')
-  light.addColorStop(1, '#9be6ff00')
-  c.fillStyle = light
-  c.fillRect(0, 0, w, h)
   noise(c, 21)
 })
-distress(floor, 0, 3, 0.62)
-distress(brick, 1, 4, 0.39)
+distress(floor, 0, 3, 0.48)
+patina(brick, 1, 3, 0.84)
+patina(floor, 0, 3, 0.32, 'soft-light')
 distress(steel, 3, 2, 0.34)
 distress(edge, 2, 1, 0.26)
 polish.map = floor
@@ -196,7 +184,7 @@ const route = texture(768, 246, (c, w, h) => {
 const ads = [0, 1, 2].map(() =>
   texture(512, 768, (c) => grad(c, ['#ffffff', '#007acc'])),
 )
-const poster = ads[0]
+const poster = campaign[0]
 const canopy = new T.TextureLoader().load(canopyImage)
 canopy.colorSpace = T.SRGBColorSpace
 const printed = new Image()
@@ -347,27 +335,21 @@ export function station(scene: T.Scene) {
     g.position.set(x, y, z)
     if (kind === 'ad') {
       box(g, dark, 0, 1.19, 0, 1.2, 1.72, 0.14)
-      panel(g, x > 0 ? ads[1] : poster, 0, 1.19, 0.075, 1.12, 1.62)
-      panel(g, ads[2], 0, 1.19, -0.075, 1.12, 1.6, Math.PI)
+      panel(g, x > 0 ? campaign[1] : poster, 0, 1.19, 0.075, 1.12, 1.62)
+      panel(
+        g,
+        x > 0 ? ads[2] : campaign[2],
+        0,
+        1.19,
+        -0.075,
+        1.12,
+        1.6,
+        Math.PI,
+      )
       for (const i of [-1, 1])
         box(g, silver, 0.51 * i, 0.22, 0, 0.07, 0.44, 0.13)
     } else if (kind === 'bin') {
-      rod(g, 0x172230, [0, 0, 0], [0, 1, 0], 0.33)
-      for (let i = 0; i < 16; i++)
-        box(
-          g,
-          0x747f87,
-          Math.cos(i * 0.393) * 0.33,
-          0.45,
-          Math.sin(i * 0.393) * 0.33,
-          0.04,
-          0.86,
-          0.04,
-        )
-      for (const y of [0.09, 0.19, 0.72, 0.86])
-        rod(g, 0xa8bac1, [0, y, 0], [0, y + 0.03, 0], 0.355)
-      rod(g, silver, [0, 0.9, 0], [0, 0.99, 0], 0.355)
-      rod(g, dark, [0, 0.998, 0], [0, 1.01, 0], 0.265)
+      bin(g)
     } else if (kind === 'pane') {
       box(
         g,
@@ -488,7 +470,7 @@ export function station(scene: T.Scene) {
         for (let n = -1; n <= 1; n++)
           panel(
             s,
-            ads[n + 1],
+            (i > 1 ? campaign : ads)[n + 1],
             k * 6.57,
             1.02,
             z + 1.13 * n,
@@ -497,7 +479,7 @@ export function station(scene: T.Scene) {
             -k * half,
           )
       box(s, white, k * 6.53, 2.83, z, 0.14, 0.19, 1.95)
-      if (i < 4) halo(s, k * 6.35, 2.83, z, 4.2, 1.55, 0x94ceff, 0.79)
+      if (i < 4) halo(s, k * 6.35, 2.83, z, 4.2, 1.55, 0x94ceff, 0.48)
       if (i < 4 && i >= 0) {
         box(s, concrete, 4.5 * k, 6.04, z, 4.5, 0.35, 6.8)
         for (let j = 0; j < 6; j++)
@@ -542,6 +524,7 @@ export function station(scene: T.Scene) {
         27.1,
       )
   }
+  fittings(s)
   architecture(s)
   wayfinding(s)
   function suspended(y: number, z: number, p: T.Texture) {
@@ -674,6 +657,7 @@ export function station(scene: T.Scene) {
       box(s, alloy, k * 5.68, y, 14.313, 1.72, 0.058, 0.039)
     box(s, glass, k * 5.68, 5.93, 15.55, 1.65, 1.46, 2.38)
     box(s, dark, k * 5.68, 6.71, 15.55, 1.8, 0.15, 2.5)
+    obstacle(6.35 * k, 5.02, 13.36, 0.49, 2.05, 1.76)
     prop(5.68 * k, 4, 12, 'pane')
     prop(1.88 * k, 4, 11.1, 'wood')
     prop(k * 2.47, 0, -17, 'bin')
@@ -686,7 +670,7 @@ export function station(scene: T.Scene) {
   prop(-2.2, 0, -1, 'bin')
   for (const k of [-1, 1]) {
     // Accent handrails and stair marker bands
-    rod(s, 0xf03722, [2.2 * k, 1.145, 0], [2.2 * k, 5.145, 8], 0.031)
+    rod(s, 0xde2517, [2.2 * k, 1.115, 0], [2.2 * k, 5.115, 8], 0.059)
     for (let i = 0; i < 24; i++) {
       box(
         s,
@@ -810,5 +794,9 @@ export function station(scene: T.Scene) {
   }
   batchHalos(s)
   bake(s)
-  lightStation(s, [flicker, luminous], [route, print, ...ads, sign])
+  lightStation(
+    s,
+    [flicker, luminous],
+    [route, print, ...ads, ...campaign, sign],
+  )
 }
