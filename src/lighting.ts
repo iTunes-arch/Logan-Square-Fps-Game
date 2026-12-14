@@ -81,7 +81,7 @@ export function lightStation(
       const width = Math.round(u.length() * 1000),
         height = Math.round(v.length() * 1000)
       if (width * height < 6800) continue
-      const density = o.z < -28 ? 0.008 : 0.016
+      const density = o.z < -28 ? 0.008 : 0.019
       const w = Math.ceil(width * density) + 1,
         h = Math.ceil(height * density) + 1
       charts.push({ a, o, u, v, w, h, coords })

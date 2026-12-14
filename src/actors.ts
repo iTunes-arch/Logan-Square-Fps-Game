@@ -1,3 +1,4 @@
+import { lowerTier } from './people'
 import * as T from 'three'
 export { person, animate, idle, lightCrowd } from './people'
 
@@ -8,43 +9,40 @@ export function crowd(scene: T.Scene, people: T.Group[]) {
   const visibility = new T.Frustum(),
     projection = new T.Matrix4(),
     bounds = new T.Sphere()
+  function instance(geo: T.BufferGeometry, m: T.Mesh) {
+    let row = groups.get(geo)
+    if (!row) {
+      const batch = new T.InstancedMesh(geo, m.material, people.length * 2)
+      if (m.material instanceof T.MeshLambertMaterial) {
+        geo.setAttribute(
+          'expression',
+          new T.InstancedBufferAttribute(
+            new Float32Array(people.length * 8),
+            4,
+          ).setUsage(T.DynamicDrawUsage),
+        )
+      }
+      batch.frustumCulled = false
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      scene.add(batch)
+      row = { batch }
+      groups.set(geo, row)
+    }
+    return row.batch
+  }
   const sources = people.map((root) => {
     scene.remove(root)
-    const parts: { m: T.Mesh; batch: T.InstancedMesh }[] = []
-    root.children.forEach((node, i) =>
-      node.traverse((m) => {
-        if (!(m instanceof T.Mesh)) return
-        const geo =
-          i === 1 || i === 3
-            ? (
-                people[0].children[1].children[
-                  node.children.indexOf(m)
-                ] as T.Mesh
-              ).geometry
-            : m.geometry
-        let row = groups.get(geo)
-        if (!row) {
-          const batch = new T.InstancedMesh(geo, m.material, people.length * 2)
-          if (m.material instanceof T.MeshLambertMaterial)
-            geo.setAttribute(
-              'expression',
-              new T.InstancedBufferAttribute(
-                new Float32Array(people.length * 8),
-                4,
-              ).setUsage(T.DynamicDrawUsage),
-            )
-          batch.frustumCulled = false
-          batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
-          scene.add(batch)
-          row = { batch }
-          groups.set(geo, row)
-        }
-        parts.push({ m, batch: row.batch })
-      }),
-    )
+    const parts: { m: T.Mesh; near: T.InstancedMesh; far: T.InstancedMesh }[] =
+      []
+    root.traverse((m) => {
+      if (!(m instanceof T.Mesh)) return
+      const near = instance(m.geometry, m)
+      const geo = lowerTier.get(m.geometry)
+      parts.push({ m, near, far: geo ? instance(geo, m) : near })
+    })
     return { root, parts }
   })
-  return (cam: T.PerspectiveCamera) => {
+  return (cam: T.PerspectiveCamera, mirror = false) => {
     cam.updateMatrixWorld()
     visibility.setFromProjectionMatrix(
       projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
@@ -57,7 +55,17 @@ export function crowd(scene: T.Scene, people: T.Group[]) {
       bounds.radius = 2
       if (!visibility.intersectsSphere(bounds)) continue
       root.updateMatrixWorld()
-      for (const { m, batch } of parts) {
+      const distance = cam.position.distanceTo(bounds.center)
+      for (const { m, near, far } of parts) {
+        if (
+          !m.visible ||
+          ((mirror || distance > 16) && m.material instanceof T.ShaderMaterial)
+        )
+          continue
+        const batch =
+          !mirror && distance < (near.geometry.userData.face ? 5.25 : 3.85)
+            ? near
+            : far
         const pose = batch.geometry.getAttribute('expression')
         const { jaw, brow, squeeze } = root.userData
         if (pose)

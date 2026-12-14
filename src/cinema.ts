@@ -65,14 +65,14 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       c=mix(c,(luma(wideTap)<lo||luma(wideTap)>hi)?nearTap:wideTap,.88);
     }
     vec3 glow=max(vec3(0.),(nw+ne+sw+se)*.25-.74);
-    c=c*1.045-.016+glow*.14;
+    c=c*1.069-.023+glow*.108;
     if(optical)c+=texture2D(bloom,coord).rgb*(1.-c)*.42;
     float light=smoothstep(.09,.87,luma(c));
-    c+=mix(vec3(.002,.003,.009),vec3(.036,.027,.009),light);
-    c=mix(vec3(luma(c)),c,.938);
+    c+=mix(vec3(.001,.008,.015),vec3(.029,.024,.014),light);
+    c=mix(vec3(luma(c)),c,.975);
     vec2 gate=coord*(1.-coord);
     c*=mix(.87,1.02,smoothstep(.0,.047,gate.x*gate.y));
-    c+=vec3(.015,.004,-.006)*smoothstep(.45,.85,luma(c));
+    c+=vec3(.009,.005,.002)*smoothstep(.45,.85,luma(c));
     gl_FragColor=vec4(clamp(c,0.,1.),1.);
    }`,
   })

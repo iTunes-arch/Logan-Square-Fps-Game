@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  build: { target: 'es2022' },
   base: '/Logan-Square-Fps-Game/',
   plugins: [
     VitePWA({
@@ -19,8 +20,14 @@ export default defineConfig({
         })),
       },
       workbox: {
+        // Let direct links reach the separate screenshot gallery after the
+        // game has installed its app-shell navigation handler.
+        navigateFallbackDenylist: [/\/compare\.html(?:\?|$)/],
+        globIgnores: ['compare.html', 'comparison/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,woff2,png,glb,webp,webmanifest}'],
+        globPatterns: [
+          '**/*.{js,css,html,woff2,png,glb,webp,ktx2,wasm,webmanifest}',
+        ],
       },
     }),
   ],

@@ -31,6 +31,7 @@ export function capture(
   camera: T.PerspectiveCamera,
   t: number,
   high: boolean,
+  prepareMirror: () => void,
 ) {
   const y = camera.position.z > 7.8 ? 4 : 0
   if (!high || camera.position.y < y + 0.15) {
@@ -39,6 +40,7 @@ export function capture(
   }
   if (y === reflection.floorHeight.value && t >= last && t - last < 0.048)
     return
+  prepareMirror()
   last = t
   reflection.floorHeight.value = y
   camera.updateMatrixWorld()

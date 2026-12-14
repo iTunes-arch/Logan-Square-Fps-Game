@@ -1,3 +1,5 @@
+import { visibility } from './visibility'
+import { pack, updateKit, prepareFinish } from './depot'
 import { stationSound } from './ambience'
 import { setBounce, modelsReady, guns, arsenal } from './props'
 import { capture } from './reflection'
@@ -41,7 +43,9 @@ let vy = 0,
   onFloor = true,
   landing = 0
 buildTrain()
+pack()
 scene.add(train)
+const clipBatches = visibility(scene)
 hands.add(...guns.map((b) => b.g))
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -82,7 +86,15 @@ for (const id of settings) {
   }
 }
 // Quality links apply to this launch and leave the saved preference intact.
-const requested = new URLSearchParams(location.search).get('quality')
+const options = new URLSearchParams(location.search)
+const requested = options.get('quality')
+const benchmark = options.get('benchmark') === '1'
+if (benchmark) {
+  input('adaptive').checked = false
+  input('smooth').checked = true
+  input('metrics').checked = true
+  input('quality').value = '576'
+}
 if (requested === 'ultra' || requested === 'high') {
   input('quality').value = requested === 'ultra' ? '1080' : '768'
 }
@@ -331,6 +343,7 @@ function spawn() {
     e.gate = -1
     e.passage = e.target * 2 + (Math.floor(i / 3) % 2)
     e.phase = i
+    e.g.userData.stride = 1
     e.cool = 0.7
     e.hurt = 0
     e.spawn = Math.floor(i / 4) * 1.28 + (i % 4) * 0.18 + 0.46
@@ -388,12 +401,13 @@ function change(state: State) {
   el('menu').hidden = state === 'play'
   extras.forEach((g) => (g.visible = state === 'title'))
   if (state === 'play') {
-    initAudio()
+    if (!benchmark) initAudio()
     if (before !== 'pause') {
       reset()
       samples = []
       frames = 0
     }
+    if (benchmark) return
     try {
       canvas.requestPointerLock()?.catch(() => banner('USE ARROW KEYS TO LOOK'))
     } catch {}
@@ -432,13 +446,14 @@ function change(state: State) {
   el('best').textContent = best ? 'BEST WAVE   ' + best : ''
 }
 change('title')
+el('startText').textContent = 'LOADING'
 el('start').onclick = () => change('play')
 el('quit').onclick = () => change('title')
 document.onpointerlockchange = () => {
   if (!document.pointerLockElement && mode === 'play') change('pause')
 }
 window.onblur = () => {
-  if (mode === 'play') change('pause')
+  if (!benchmark && mode === 'play') change('pause')
 }
 function look(dx: number, dy: number) {
   const m = +input('sensitivity').value * 0.000365 * (1 - aim * 0.44)
@@ -451,6 +466,7 @@ window.onmousemove = (e) => {
 }
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onmousedown = (e) => {
+  if (benchmark) return
   if (mode === 'play') {
     if (e.button === 0) {
       if (!fire && shot <= 0 && reload <= 0) shoot()
@@ -472,6 +488,7 @@ function refill() {
   }
 }
 window.onkeydown = (e) => {
+  if (benchmark) return
   if (e.code === 'Space' && mode === 'play') e.preventDefault()
   if (e.repeat) return
   if (e.code === 'Escape' && !el('panel').hidden) {
@@ -747,6 +764,8 @@ function updateWave(dt: number) {
       e.hurt -= dt
       e.cool -= dt
       const attacking = p.distanceTo(goal) < 1.14
+      const oldX = p.x,
+        oldZ = p.z
       if (!attacking && e.hurt <= 0) {
         const step = delta.normalize().multiplyScalar(dt * e.speed)
         for (const other of pool) {
@@ -793,7 +812,16 @@ function updateWave(dt: number) {
           return
         }
       }
-      e.phase += dt * e.speed * (attacking ? 7 : 4.4)
+      const travel = Math.hypot(p.x - oldX, p.z - oldZ)
+      e.g.userData.stride = T.MathUtils.damp(
+        e.g.userData.stride,
+        Math.min(1, travel / Math.max(0.0001, dt * e.speed)),
+        12,
+        dt,
+      )
+      e.phase +=
+        travel * (p.z > 0 && p.z < 8 ? 5.64 : 4.67) +
+        (1 - e.g.userData.stride) * dt * 2.19
       animate(
         e.g,
         e.phase,
@@ -843,7 +871,24 @@ function play(dt: number) {
         e.hp > 0 && e.g.visible && e.g.position.distanceTo(s.g.position) < 4.5,
     )
     idle(s.g, time + i * 3, Math.max(s.fear, threat ? 0.76 : 0.03))
-    s.g.rotation.y = Math.PI + Math.sin(time * 1.6 + i * 3) * 0.13
+    const attention =
+      pool.find(
+        (e) =>
+          e.hp > 0 &&
+          e.g.visible &&
+          e.g.position.distanceToSquared(s.g.position) < 16,
+      )?.g.position ?? player
+    const look = Math.atan2(
+      s.g.position.x - attention.x,
+      Math.max(0.88, s.g.position.z - attention.z),
+    )
+    s.g.rotation.y = T.MathUtils.damp(
+      s.g.rotation.y,
+      Math.PI + 0.31 * look,
+      5,
+      dt,
+    )
+    s.g.children[0].children[1].rotation.y += 0.33 * look
   }
   switchTime = Math.max(0, switchTime - dt)
   const pace =
@@ -963,6 +1008,11 @@ function play(dt: number) {
 let last = 0,
   samples: number[] = [],
   frames = 0
+// At 512 x 288 the blurred reflection needs silhouettes, not small fittings.
+function prepareMirror() {
+  updateCrowd(cam, true)
+  updateKit(cam, 0, time)
+}
 function tick(now: number) {
   requestAnimationFrame(tick)
   const ms = now - last
@@ -977,7 +1027,7 @@ function tick(now: number) {
     pass.finish()
     return
   }
-  const dt = Math.min(ms * 0.001, 0.06)
+  const dt = benchmark ? 1 / 60 : Math.min(ms * 0.001, 0.06)
   time += dt
   if (mode === 'title') {
     cam.position.set(1.04, 1.27, 0.47)
@@ -1003,8 +1053,17 @@ function tick(now: number) {
   updatePieces()
   environmentTick(time, phase, round)
   updateReflections(train.position.z, time)
+  clipBatches(cam, canvas.height)
+  capture(
+    render,
+    scene,
+    cam,
+    time,
+    canvas.height > 600 && scale >= 0.88,
+    prepareMirror,
+  )
   updateCrowd(cam)
-  capture(render, scene, cam, time, canvas.height > 600 && scale >= 0.88)
+  updateKit(cam, canvas.height, time)
   pass.begin(time, input('smooth').checked)
   render.render(scene, cam)
   pass.shade(cam)
@@ -1049,10 +1108,53 @@ function tick(now: number) {
     }
   }
   pass.finish()
+
+  if (benchmark) {
+    if (frames === 165) {
+      const ordered = samples.slice().sort((a, b) => a - b)
+      const median = (ordered[59] + ordered[60]) * 0.5
+      const p95 = ordered[113]
+      const result =
+        canvas.height + 'p · ' + (1000 / median).toFixed(1) + ' FPS'
+      const timing =
+        median.toFixed(1) + ' ms median · ' + p95.toFixed(1) + ' ms P95'
+      mode = 'pause'
+      redraw = false
+      el('hud').hidden = true
+      el('menu').hidden = false
+      el('tag').textContent = 'BENCHMARK   /   120 FRAMES'
+      el('title').textContent = result
+      el('title').style.fontSize = 'clamp(40px, 7vw, 114px)'
+      el('desc').textContent = timing
+      el('startText').textContent = 'PLAY'
+      el('start').onclick = () => {
+        const url = new URL(location.href)
+        url.searchParams.delete('benchmark')
+        location.replace(url)
+      }
+      el('help').textContent = 'RUN AGAIN'
+      el('help').onclick = () => location.reload()
+    } else {
+      el('stats').textContent =
+        frames <= 45 ? 'WARMING UP' : 'BENCHMARK   ' + (frames - 45) + ' / 120'
+    }
+  }
 }
-Promise.all([portraits, modelsReady])
-  .then(() => requestAnimationFrame(tick))
-  .catch((err) => {
-    console.error(err)
-    requestAnimationFrame(tick)
-  })
+
+function ready() {
+  input('start').disabled = false
+  el('startText').textContent = 'PLAY'
+  if (benchmark) {
+    sound = false
+    change('play')
+    time = 0
+    for (let i = 0; i < 115; i++) play(0.05)
+    player.set(0, 1.55, 3.1)
+    yaw = 0
+    pitch = -0.155
+  }
+  requestAnimationFrame(tick)
+}
+Promise.all([portraits, modelsReady, prepareFinish(render)])
+  .catch((err) => console.error(err))
+  .then(ready)

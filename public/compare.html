@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Station comparison · Logan Square</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #090f16;
+      color: #fbfcff;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(94%, 1250px);
+      margin: 3vh auto;
+    }
+    header,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    header {
+      padding-left: 14px;
+      border-left: 5px solid #2ca4ff;
+    }
+    h1 {
+      font-size: clamp(23px, 3.5vw, 38px);
+      font-weight: 730;
+      letter-spacing: -0.045em;
+      line-height: 1.18;
+      margin: 0;
+    }
+    small {
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.18em;
+      color: #85cbff;
+    }
+    a {
+      color: #a6dcff;
+      text-decoration: none;
+    }
+    header a {
+      background: #0072c7;
+      color: white;
+      padding: 9px 18px;
+      font-weight: 700;
+    }
+    nav {
+      margin: 22px 0 13px;
+      gap: 6px;
+    }
+    button {
+      font: inherit;
+      background: #17222f;
+      color: #d8eafb;
+      border: none;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: white;
+      color: #081a29;
+    }
+    button:hover,
+    header a:hover {
+      background: #2694df;
+      color: #fff;
+    }
+    figure {
+      aspect-ratio: 1366/768;
+      position: relative;
+      overflow: hidden;
+      margin: 0;
+      --pos: 50%;
+      background: #192631;
+    }
+    img {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #old {
+      clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+    }
+    figure b {
+      position: absolute;
+      top: 14%;
+      padding: 3px 12px;
+      background: #060e19ee;
+      letter-spacing: 0.06em;
+      font-size: 12px;
+      border-bottom: 3px solid #9aa0a7;
+    }
+    b:first-of-type {
+      left: 3%;
+    }
+    b:last-of-type {
+      right: 3%;
+      border-color: #22aaff;
+    }
+    i {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      left: var(--pos);
+      background: white;
+      box-shadow: 0 0 5px #0017;
+    }
+    i:before {
+      content: '‹   ›';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      border-radius: 50%;
+      color: #082037;
+      width: 39px;
+      text-align: center;
+      font: 700 21px/39px Arial;
+      white-space: pre;
+      box-shadow: 0 1px 8px #10162060;
+    }
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: ew-resize;
+      margin: 0;
+      touch-action: pan-y;
+    }
+    figure:focus-within {
+      outline: 3px solid #239ff2;
+    }
+    footer {
+      margin: 12px 0;
+      color: #adc1d3;
+      font-size: 14px;
+    }
+    p {
+      margin: 14px 0 0;
+    }
+    @media (max-width: 700px) {
+      button {
+        padding: 5px 9px;
+        font-size: 13px;
+      }
+      header a {
+        padding: 6px 9px;
+        font-size: 13px;
+      }
+      figure b {
+        top: auto;
+        bottom: 17%;
+        font-size: 10px;
+      }
+      footer {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>BLUE LINE &nbsp; / &nbsp; LOGAN SQUARE</small>
+        <h1>Station comparison</h1>
+      </div>
+      <a href="./?quality=ultra&amp;v=7">Play V7 →</a>
+    </header>
+    <nav aria-label="Compare views"></nav>
+    <figure>
+      <img id="current" alt="V7 gameplay" /><img id="old" alt="V6 gameplay" />
+      <b>V6</b><b>V7</b><i aria-hidden="true"></i>
+      <input
+        type="range"
+        value="50"
+        min="0"
+        max="100"
+        aria-label="How much of the V6 screenshot to show"
+      />
+    </figure>
+    <p id="description" aria-live="polite"></p>
+    <footer>
+      <span
+        >Drag the divider or use the arrow keys. Both builds rendered on Ultra
+        in a 1366 × 768 window.</span
+      >
+      <span
+        ><a id="before">Open V6 frame</a> &nbsp;·&nbsp;
+        <a id="after">Open V7 frame</a> &nbsp;·&nbsp;
+        <a href="./?benchmark=1">Benchmark</a></span
+      >
+    </footer>
+  </main>
+  <script>
+    const shots = [
+      [
+        'reference',
+        'Blue arch',
+        'The girder has layered stiffeners, a suspended junction box and a brighter tile surround. Look across the stair treads and the edge of the train.',
+      ],
+      [
+        'platform',
+        'Platform',
+        'The view from the stairs shows both banks of recessed lights, the new cab, the tactile edge and the reflections across the floor.',
+      ],
+      [
+        'car',
+        'Train',
+        'Compare the cab profile, corner rails, wipers, marker lights, window seals and steel panels.',
+      ],
+      [
+        'stairs',
+        'Stairs',
+        'The new treads use folded metal edges, darker grip strips and inset lights.',
+      ],
+      [
+        'exit',
+        'Landing',
+        'Look up at the underside of the mezzanine, the balcony trim and the twin rows of recessed ceiling lights.',
+      ],
+      [
+        'hall',
+        'Fare hall',
+        'The fare cabinets sit under a suspended sign with individual lane lights. The segmented ceiling replaces the broad luminous panels.',
+      ],
+      [
+        'gates',
+        'Turnstiles',
+        'The three survivors remain beyond the working turnstiles. The colored mural uses the same artwork in both versions.',
+      ],
+      [
+        'people',
+        'Survivors',
+        'The rebuilt characters use the existing face and clothing textures, new accessories and a new reaction to nearby movement.',
+      ],
+      [
+        'close',
+        'Infected',
+        'This camera follows the first infected passenger. Its framing changes slightly with movement. Compare the collar, facial relief and arm pose.',
+      ],
+    ]
+    const get = (id) => document.getElementById(id)
+    const nav = document.querySelector('nav')
+    const slider = document.querySelector('input')
+    slider.oninput = () =>
+      document
+        .querySelector('figure')
+        .style.setProperty('--pos', slider.value + '%')
+    for (const [key, label, caption] of shots) {
+      const button = document.createElement('button')
+      button.textContent = label
+      button.onclick = () => {
+        for (const b of nav.children)
+          b.setAttribute('aria-pressed', String(b === button))
+        get('before').href = get('old').src = 'comparison/' + key + '6.jpg'
+        get('after').href = get('current').src = 'comparison/' + key + '7.jpg'
+        get('description').textContent = caption
+        history.replaceState(null, '', '#' + key)
+      }
+      nav.append(button)
+    }
+    nav.children[
+      Math.max(
+        0,
+        shots.findIndex((s) => s[0] === location.hash.slice(1)),
+      )
+    ].click()
+  </script>
+</html>

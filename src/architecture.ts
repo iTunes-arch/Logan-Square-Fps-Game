@@ -1,3 +1,4 @@
+import { repeat, place } from './depot'
 import * as T from 'three'
 import {
   box,
@@ -121,18 +122,6 @@ export function architecture(s: T.Group) {
       box(s, steel, k * 6.48, 0.31, z, 0.048, 0.033, 6.72)
       box(s, 0x151e26, k * 2.862, 0.004, z, 0.053, 0.007, 6.8)
       box(s, steel, k * 2.817, 0.005, z, 0.036, 0.008, 6.8)
-      for (let j = 0; j < 6; j++) {
-        box(
-          s,
-          0x657888,
-          k * 1.57,
-          5.742,
-          z + (j - 2.5) * 1.133,
-          0.027,
-          0.024,
-          0.96,
-        )
-      }
     }
   }
   // A recessed mosaic at the upper landing, lit by continuous gallery strips.
@@ -141,8 +130,6 @@ export function architecture(s: T.Group) {
   box(s, steel, 0, 4.32, 21.04, 5.49, 0.068, 0.17)
   box(s, white, 0, 6.66, 21, 5.33, 0.047, 0.096)
   for (const k of [-1, 1]) {
-    box(s, cladding, k * 2.78, 5.56, 20.93, 0.23, 3.17, 0.65)
-    box(s, 0xca2519, k * 2.665, 5.51, 20.85, 0.064, 3.05, 0.45)
     box(s, 0x222d39, k * 5.55, 6.94, 14.82, 1.96, 0.22, 14.21)
     for (let j = 0; j < 15; j++) {
       box(s, alloy, k * 5.55, 6.791, 8.25 + j * 0.913, 1.91, 0.095, 0.127)
@@ -284,9 +271,7 @@ export function wayfinding(s: T.Group) {
   ]) {
     // Keep the uprights entirely inside the existing bench footprints.
     const q = x + 0.26 * Math.sign(x)
-    box(s, 0xc4251c, q, 1.5, z, 0.324, 2.96, 0.243)
-    box(s, steel, q, 2.984, z, 0.349, 0.07, 0.268)
-    box(s, white, q, 2.86, z, 0.332, 0.125, 0.256)
+    repeat(s, 'Call', q, 0, z)
     halo(s, q, 2.86, z + 0.155, 1.15, 0.79, 0xff5637, 0.61)
     for (const k of [-1, 1]) {
       printed(
@@ -329,6 +314,17 @@ export function wayfinding(s: T.Group) {
   }
   for (let j = -3; j <= 3; j++) {
     const x = j * 1.41
-    panel(s, reader, x, 5.173, 15.146, 0.196, 0.16, Math.PI, -half + 0.275)
+    for (const k of [-1, 1])
+      panel(
+        s,
+        reader,
+        x,
+        5.184,
+        15.55 + k * 0.424,
+        0.21,
+        0.19,
+        k === 1 ? 0 : Math.PI,
+        -half,
+      )
   }
 }

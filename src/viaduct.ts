@@ -1,3 +1,4 @@
+import { repeat } from './depot'
 import * as T from 'three'
 import { box, mesh, noise, texture, grad, halo, panel, dark } from './art'
 import { Fabrication } from './metal'
@@ -9,9 +10,9 @@ const blue = texture(2048, 128, (c, w, h) => {
   grad(c, [
     '#101e28',
     '#18354c',
-    '#305571',
-    '#396486',
-    '#426b87',
+    '#2c678b',
+    '#3d779b',
+    '#4688ad',
     '#2f5570',
     '#142e44',
   ])
@@ -56,8 +57,8 @@ const lintel = texture(2048, 512, (c, w, h) => {
       c.fillRect(x + 1, y + 1, 1, 15)
     }
   const light = c.createRadialGradient(1024, 122, 5, 1024, 122, 800)
-  light.addColorStop(0, '#ffedccab')
-  light.addColorStop(0.5, '#ffedcc40')
+  light.addColorStop(0, '#fff9e6c1')
+  light.addColorStop(0.5, '#fff4e056')
   light.addColorStop(1, '#ffedcc00')
   c.fillStyle = light
   c.fillRect(0, 0, w, h)
@@ -113,19 +114,20 @@ export function crossing(s: T.Group, z: number, sign: boolean) {
     }
     for (let j = -4; j <= 4; j++) {
       const x = j * 1.637
-      box(
+      repeat(
         s,
-        0x42617b,
+        'Gusset',
         x,
         rise(x) + 0.272,
-        z + k * 0.237,
-        0.045,
-        0.513,
-        0.103,
-      ).rotation.z = -x * 0.044
+        z + 0.189 * k,
+        k === 1 ? 0 : Math.PI,
+        1,
+        -x * 0.044 * k,
+      )
     }
     // Galvanized conduit with a continuous return into the deck.
     const p = z + k * 0.349
+    repeat(s, 'Junction', 0, 4.208, p, k === 1 ? 0 : Math.PI)
     for (const x of [-0.16, 0.0, 0.16]) {
       f.pipe(
         0x988f80,

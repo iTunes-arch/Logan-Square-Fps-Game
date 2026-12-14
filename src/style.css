@@ -492,3 +492,7 @@ strong {
     width: 30px;
   }
 }
+#start:disabled {
+  cursor: progress;
+  opacity: 0.76;
+}

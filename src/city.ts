@@ -234,7 +234,7 @@ export function fittings(s: T.Group) {
       box(s, 0x6c7880, 6.18 * k, -0.427, z, 0.229, 0.037, 3.4)
     }
     for (let j = 0; j < 10; j++) {
-      const z = 2.8 - j * 3.4
+      const z = 4.13 - j * 6.8
       box(s, weathered, 6.54 * k, 4.1, z, 0.067, 2.38, 0.121)
       box(s, steel, 6.48 * k, 5.26, z, 0.14, 0.08, 0.28)
       box(s, 0x4e4740, 6.56 * k, 1.35, z, 0.051, 2.78, 0.05)
@@ -251,13 +251,8 @@ export function fittings(s: T.Group) {
       box(s, steel, 2.199 * k, 0.5 * j + 0.933, j, 0.108, 0.052, 0.103)
     }
     for (const z of [12.91, 13.8]) {
-      box(s, 0x1b2d3c, 6.365 * k, 5.025, z, 0.479, 2.05, 0.841)
-      panel(s, machine, k * 6.116, 5.025, z, 0.807, 2.001, -k * half)
-      box(s, steel, 6.11 * k, 4.604, z, 0.15, 0.072, 0.768)
-      box(s, white, 6.061 * k, 5.925, z, 0.046, 0.026, 0.81)
+      panel(s, machine, k * 6.102, 5.025, z, 0.8, 1.959, -k * half)
       halo(s, k * 6.01, 5.91, z, 1.39, 0.96, 0x99dfff, 0.36)
-      for (const d of [-0.4, 0.4])
-        box(s, steel, k * 6.12, 5.018, z + d, 0.066, 2.024, 0.026)
     }
     for (let j = 0; j < 4; j++) {
       const z = -j * 6.8 - 3.4

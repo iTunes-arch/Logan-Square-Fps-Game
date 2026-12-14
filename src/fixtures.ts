@@ -202,32 +202,9 @@ const display = label(
 export function concourse(s: T.Group) {
   const f = new Fabrication(),
     panes = new Fabrication(true)
-  for (let j = -3; j <= 3; j++) {
-    const x = j * 1.41,
-      z = 15.55
-    f.round(0x333536, x, 4.056, z, 0.433, 0.114, 1.53, 0.055)
-    f.round(nickel, x, 4.554, z, 0.375, 1.006, 1.473, 0.148, 0.98, 0, 4)
-    f.round(graphite, x, 5.023, z, 0.399, 0.136, 1.513, 0.066, 0.38)
-    f.round(0xb6b5ad, x, 5.095, z, 0.36, 0.034, 1.417, 0.017)
-    f.round(0x151c22, x, 5.141, 15.156, 0.254, 0.061, 0.26, 0.026, 0.21, -0.275)
-    for (const side of [-1, 1]) {
-      const p = z + side * 0.737
-      f.disc(graphite, x, 4.88, p, 0.119, 0.079, 0.36)
-      f.disc(0x090e12, x, 4.88, p + side * 0.044, 0.095, 0.034, 0.08)
-      for (let n = 0; n < 6; n++)
-        box(s, graphite, x, 4.243 + n * 0.033, p, 0.149, 0.012, 0.008)
-      for (const h of [4.172, 4.551, 4.69])
-        f.disc(0x64656a, x + 0.048 * side, h, p, 0.011, 0.013, 1)
-    }
-  }
   for (const k of [-1, 1]) {
     const x = 5.68 * k,
       z = 15.55
-    f.round(0x868683, x, 4.545, z, 1.713, 1.107, 2.384, 0.186, 0.9)
-    f.round(graphite, x, 5.088, z, 1.79, 0.111, 2.478, 0.055)
-    f.round(0xb8b5aa, x, 5.136, 14.377, 1.77, 0.047, 0.49, 0.023)
-    f.round(0x393e44, x, 6.536, z, 1.83, 0.302, 2.534, 0.147)
-    f.round(nickel, x, 6.709, z, 1.879, 0.114, 2.543, 0.055)
     for (const d of [-1, 1]) {
       panes.add(
         new T.PlaneGeometry(1.556, 1.26),
@@ -267,8 +244,6 @@ export function concourse(s: T.Group) {
         0.019,
         0.353,
       )
-    for (let j = 0; j < 7; j++)
-      box(s, 0xc4c3ba, x, 4.263 + j * 0.092, 14.349, 1.372, 0.015, 0.024)
   }
   f.finish(s)
   panes.finish(s)

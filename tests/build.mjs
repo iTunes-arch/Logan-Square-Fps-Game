@@ -64,9 +64,9 @@ test('offline cache includes all character and environment textures', () => {
   }
 })
 
-test('V6 ships the complete foreground set, Ultra mode and the offline models', () => {
+test('V7 ships the complete foreground set, Ultra mode and the offline models', () => {
   const html = read('index.html')
-  assert.match(html, /LOGAN SQUARE · V6/)
+  assert.match(html, /LOGAN SQUARE · V7/)
   assert.match(html, /value="1080"/)
   const file = read('sw.js').match(/assets\/heritage-[\w-]+\.glb/)?.[0]
   assert.ok(file)
@@ -80,5 +80,89 @@ test('V6 ships the complete foreground set, Ultra mode and the offline models', 
       json.nodes.some((n) => n.name === name),
       name,
     )
+  }
+})
+
+test('Blender scenery and cast keep their paired LODs and offline dependencies', () => {
+  const sw = read('sw.js')
+  for (const key of ['depot', 'cast']) {
+    const file = sw.match(new RegExp('assets/' + key + '-[\\w-]+\\.glb'))?.[0]
+    assert.ok(file, key)
+    const bytes = readFileSync('dist/' + file)
+    const gltf = JSON.parse(
+      bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
+    )
+    assert.ok(gltf.extensionsRequired.includes('EXT_meshopt_compression'))
+    const names = new Set(gltf.nodes.map((n) => n.name))
+    if (key === 'depot') {
+      for (const name of [
+        'Cab',
+        'Sash',
+        'Bay',
+        'Fare',
+        'Canopy',
+        'Lip',
+        'Gusset',
+        'Settee',
+        'Office',
+        'Basket',
+      ]) {
+        assert.ok(names.has(name) && names.has(name + 'Low'), name)
+      }
+      for (const name of [
+        'Bridge',
+        'Return',
+        'Crown',
+        'DoorA',
+        'DoorB',
+        'Poster',
+        'Call',
+        'Trestle',
+        'Pier',
+        'Vend',
+        'Flutes',
+        'Junction',
+        'Wear0',
+        'Wear1',
+        'Wear2',
+        'Wear3',
+        'Fascia',
+      ])
+        assert.ok(names.has(name), name)
+    } else {
+      const high = [...names].filter((n) => !n.endsWith('Far'))
+      assert.equal(high.length, 44)
+      for (const name of high) assert.ok(names.has(name + 'Far'), name)
+    }
+  }
+  for (const kind of ['js', 'wasm']) {
+    const file = 'basis/basis_transcoder.' + kind
+    assert.ok(sw.includes(file) && existsSync('dist/' + file))
+  }
+  assert.match(sw, /assets\/grain-[\w-]+\.ktx2/)
+  for (const key of ['probe', 'hall'])
+    assert.ok(sw.includes('assets/' + key + '-'))
+})
+
+test('comparison is separate from the offline game and has nine real pairs', () => {
+  assert.doesNotMatch(read('sw.js'), /comparison\/\w+[67]\.jpg/)
+  const page = read('compare.html')
+  for (const view of [
+    'reference',
+    'platform',
+    'car',
+    'stairs',
+    'exit',
+    'hall',
+    'gates',
+    'people',
+    'close',
+  ]) {
+    assert.ok(page.includes("'" + view + "'"))
+    const pair = [6, 7].map((v) =>
+      readFileSync('dist/comparison/' + view + v + '.jpg'),
+    )
+    assert.ok(pair.every((data) => data.readUInt16BE(0) === 0xffd8))
+    assert.ok(!pair[0].equals(pair[1]), view)
   }
 })
