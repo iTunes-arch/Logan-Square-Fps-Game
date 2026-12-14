@@ -11,3 +11,7 @@ Run `npm run build && npm test` to type-check, bundle and verify the Pages paths
 ## GitHub Pages
 
 Select GitHub Actions under Settings → Pages → Source. Run Build and verify manually on main to publish. For automatic deployments on pushes to main set the repository Actions variable PAGES_ENABLED to true. Pull requests build and test only. Keep dist out of Git.
+
+## Download a build
+
+Open a successful Build and verify run under Actions. Under Artifacts, download Logan-Square-web. Extract the ZIP into a folder named Logan-Square-Fps-Game and serve its parent directory over localhost. Open /Logan-Square-Fps-Game/ on that server. Direct file opening is unsupported. GitHub Pages is optional for downloads and may expose the site publicly even for private repositories.
