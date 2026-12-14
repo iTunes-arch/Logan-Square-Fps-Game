@@ -62,7 +62,7 @@ V light(V p, V n, V t, V b, int samples) {
   };
   bool upper = p.z > 0;
   float ax = abs(p.x), side = p.x < 0 ? -1.f : 1.f;
-  V ambient = {.39, .59, .91};
+  V ambient = {.47, .43, .41};
   V incident = {};
   if (p.z < -27.5f) {
     float tube = expf(-square((ax - 1.9f) / 1.9f));
@@ -73,23 +73,23 @@ V light(V p, V n, V t, V b, int samples) {
     float band = upper && p.z > 7 ? 9.f : 4.05f;
     float a = area({0, ceiling, clamp(p.z, -24.f, 18.f)}, {band, 0, 0},
                    {0, 0, 6}, 33);
-    incident = V{1.14, 1.14, 1.05} * (a * 2.19f);
+    incident = V{1.22, 1.06, .89} * (a * 2.19f);
     if (p.z < 1) {
       float bay = -3.4f - 6.8f * floorf(-p.z / 6.8f);
       float l =
           area({side * 5.99f, 2.87f, bay}, {0, 0, 1.82}, {0, .14, 0}, 2.4f);
-      incident = incident + V{.96, 1.82, 2.65} * (l * 1.94f);
+      incident = incident + V{2.62, 1.81, 1.02} * (l * 1.47f);
       float pool =
           expf(-square((p.z - bay) / 2.42f) - square((ax - 6.5) / 1.2f) -
                square((p.y - 2.9) / 1.82f));
-      ambient = ambient + V{.82, 1.05, 1.24} * pool;
+      ambient = ambient + V{.92, .72, .52} * pool;
       float fixture = -7.45f - 9.03f * roundf((-p.z - 7.45f) / 9.03f);
       float accent =
           expf(-square((p.z - fixture) / 1.15f) - square((ax - 4.36f) / 2.3f) -
                square((p.y - 5.9f) / 1.84f));
-      ambient = ambient + V{1.05, 1.51, 2.36} * accent;
+      ambient = ambient + V{.41, .34, .26} * accent;
       ambient =
-          ambient + V{.13, .26, .41} * expf(-square((ax - 2.2f) / 1.8f) -
+          ambient + V{.24, .22, .18} * expf(-square((ax - 2.2f) / 1.8f) -
                                             square((p.y - 5.82f) / 1.32f));
       if (p.y < .15f && ax > 3.4f)
         ambient = ambient * .42f;
@@ -103,7 +103,7 @@ V light(V p, V n, V t, V b, int samples) {
   float bounce = clamp(-n.y + .21f, 0.f, 1.f);
   ambient = ambient + V{.53, .41, .29} * bounce;
   if (!upper)
-    ambient = ambient + V{.01, .28, .65} * expf(-square((ax - 3.14) / .42) -
+    ambient = ambient + V{.01, .17, .34} * expf(-square((ax - 3.14) / .42) -
                                                 square(p.y / .52));
   return ambient * (.045f + .955f * powf(oc, 1.6f)) +
          incident * (.34f + .66f * oc);

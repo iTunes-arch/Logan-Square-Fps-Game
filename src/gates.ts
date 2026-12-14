@@ -1,3 +1,4 @@
+import { finishMaterial } from './metal'
 import * as T from 'three'
 import { G, bake, rod, dark, silver } from './art'
 
@@ -30,10 +31,14 @@ export function makeGates(scene: T.Scene, chime: () => void) {
     return { axis, wheel, signal, angle: 0, dir: 1, progress: 1 }
   })
   const template = lanes[0].wheel.children[0] as T.Mesh
-  const arms = new T.InstancedMesh(template.geometry, template.material, 6)
+  const arms = new T.InstancedMesh(
+    template.geometry,
+    finishMaterial(false, true),
+    6,
+  )
   const indicators = new T.InstancedMesh(
-    new T.BoxGeometry(0.17, 0.053, 0.024),
-    new T.MeshBasicMaterial(),
+    new T.CircleGeometry(0.073, 32),
+    new T.MeshBasicMaterial({ side: T.DoubleSide }),
     12,
   )
   for (let i = 0; i < 6; i++)

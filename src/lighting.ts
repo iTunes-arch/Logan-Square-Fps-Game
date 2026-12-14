@@ -24,6 +24,17 @@ export function lightStation(
   map.minFilter = T.LinearFilter
   for (const obj of station.children) {
     if (!(obj instanceof T.Mesh)) continue
+    if (exportBake && obj.userData.castBake) {
+      const g = obj.geometry,
+        p = g.attributes.position,
+        idx = g.index.array
+      for (let j = 0; j < idx.length; j += 3) {
+        const tri: number[] = []
+        for (let k = j; k < j + 3; k++)
+          tri.push(p.getX(idx[k]), p.getY(idx[k]), p.getZ(idx[k]))
+        triangles.push(tri)
+      }
+    }
     const mat = obj.material
     if (
       !(mat instanceof T.MeshBasicMaterial) ||
@@ -136,7 +147,11 @@ export function lightStation(
   if (exportBake)
     Object.assign(window, {
       bakeData: [triangles.length, ...triangles, ...data]
-        .map((v) => (Array.isArray(v) ? v.join(' ') : v))
+        .map((v) =>
+          Array.isArray(v)
+            ? v.map((n) => Math.round(n * 10000) / 10000).join(' ')
+            : v,
+        )
         .join('\n'),
       rows: y + row,
     })

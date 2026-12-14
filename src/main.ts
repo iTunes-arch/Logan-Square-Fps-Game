@@ -28,7 +28,7 @@ render.autoClear = false
 render.info.autoReset = false
 const pass = cinema(render, scene)
 scene.background = new T.Color(0x071625)
-scene.fog = new T.FogExp2(0x365575, 0.029)
+scene.fog = new T.FogExp2(0x4e525a, 0.0207)
 cam.rotation.order = 'YXZ'
 lightCrowd(scene)
 station(scene)

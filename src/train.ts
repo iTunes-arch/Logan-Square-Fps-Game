@@ -1,10 +1,10 @@
+import { Fabrication } from './metal'
 import { patina } from './city'
 import { distress } from './finish'
 import * as T from 'three'
 import {
   G,
   box,
-  oval,
   rod,
   panel,
   half,
@@ -20,7 +20,7 @@ import {
   batchHalos,
   mesh,
 } from './art'
-const cobalt = 0x0864de
+
 const metal = texture(256, 512, (c, w, h) => {
   grad(c, [
     '#434f5c',
@@ -39,14 +39,6 @@ const metal = texture(256, 512, (c, w, h) => {
   }
   noise(c, 18)
 })
-const enamel = texture(512, 512, (c) => {
-  grad(
-    c,
-    ['#459aff', '#0756cc', '#044699', '#0873d9', '#073893', '#042256'],
-    true,
-  )
-  noise(c, 10)
-})
 const logo = texture(256, 256, (c) => {
   grad(c, ['#096ed7', '#0060b4', '#0b508e'])
   c.fillStyle = '#fff'
@@ -57,7 +49,7 @@ const logo = texture(256, 256, (c) => {
   c.fillRect(0, 196, 256, 19)
 })
 const windscreen = texture(512, 768, (c, w, h) => {
-  grad(c, ['#070e1a', '#13232f', '#3c5c71', '#0c1f31', '#122032', '#080f1a'])
+  grad(c, ['#080c0f', '#192023', '#2b3535', '#161c1d', '#202427', '#111417'])
   const tint = c.createLinearGradient(0, 0, w, 0)
   ;['#051429da', '#86b7d60a', '#dff8ff2a', '#18355511', '#030913a6'].forEach(
     (v, i) => tint.addColorStop(i / 4, v),
@@ -71,8 +63,8 @@ const windscreen = texture(512, 768, (c, w, h) => {
   c.save()
   c.translate(0, 120)
   c.rotate(-0.28)
-  for (let i = 0; i < 9; i++) {
-    c.fillStyle = 'rgba(192,233,255,' + (0.27 - i * 0.021) + ')'
+  for (let i = 0; i < 6; i++) {
+    c.fillStyle = 'rgba(192,233,255,' + (0.088 - i * 0.011) + ')'
     c.fillRect(0, 52 * i, 520, 31 - i * 2)
   }
   c.restore()
@@ -135,7 +127,7 @@ export function openDoors(t: number) {
 const ad = label('Blue Line   •   Chicago', '#064b93', '#ffffff', 512, 90)
 const warning = label('Do not lean on doors', '#ffc444', '#191922', 384, 75)
 const brushed = texture(256, 128, (c, w, h) => {
-  grad(c, ['#535e6b', '#afbdcd', '#e5ecee', '#92a2b2', '#526577'])
+  grad(c, ['#605c58', '#aaa398', '#e4ded3', '#b4b1ab', '#736f69'])
   for (let i = 0; i < h; i++) {
     c.fillStyle = 'rgba(12,24,40,' + Math.random() * 0.075 + ')'
     c.fillRect(0, i, w, 1)
@@ -143,11 +135,11 @@ const brushed = texture(256, 128, (c, w, h) => {
   noise(c, 13)
 })
 const ribbed = texture(512, 256, (c, w, h) => {
-  grad(c, ['#b0bdc7', '#d5d5c8', '#68778b', '#95a8bd', '#566478', '#222e40'])
-  for (let i = 21; i < h - 21; i += 11) {
-    c.fillStyle = '#0a1c3599'
+  grad(c, ['#afa99e', '#b1aea7', '#797776', '#949697', '#646a6f', '#363a3d'])
+  for (let i = 21; i < h - 21; i += 17) {
+    c.fillStyle = '#17141577'
     c.fillRect(0, i, w, 3)
-    c.fillStyle = '#f5ffffb9'
+    c.fillStyle = '#fff9e7a1'
     c.fillRect(0, i + 3, w, 2)
   }
   noise(c, 22)
@@ -162,8 +154,7 @@ distress(brushed, 3, 1, 0.33)
 distress(ribbed, 3, 2, 0.21)
 patina(brushed, 3, 1, 0.68)
 patina(ribbed, 3, 1, 0.52)
-patina(enamel, 3, 1, 0.38)
-distress(enamel, 3, 1, 0.2)
+
 const interiorLED = label(
   'NEXT   •   CALIFORNIA',
   '#100e0d',
@@ -229,7 +220,7 @@ export function buildTrain() {
     box(body, 0xfff1ce, 0, 2.76, z, 2.74, 0.14, 14.59)
     box(body, 0xccc6b1, 1.32, 1.34, z, 0.13, 2.72, 14.55)
     for (const k of [-1, 1]) {
-      box(body, 0x727f8a, 0, 1.39, z + k * 7.28, 2.72, 2.78, 0.065)
+      box(body, 0x7e7e7a, 0, 1.39, z + k * 7.28, 2.72, 2.78, 0.065)
       box(body, 0xfffdeb, k * 0.8, 2.66, z, 0.24, 0.057, 14.4)
       rod(
         body,
@@ -314,10 +305,10 @@ export function buildTrain() {
       for (let i = 0; i < 2; i++) {
         const d = doors[i],
           wz = dz + (i - 0.5) * 0.646
-        box(d, silver, -1.343, 0.61, wz, 0.042, 1.23, 0.633)
-        box(d, silver, -1.343, 2.466, wz, 0.042, 0.246, 0.633)
+        box(d, brushed, -1.343, 0.61, wz, 0.042, 1.23, 0.633)
+        box(d, brushed, -1.343, 2.466, wz, 0.042, 0.246, 0.633)
         for (const side of [-1, 1]) {
-          box(d, silver, -1.343, 1.787, wz + side * 0.27, 0.04, 1.16, 0.1)
+          box(d, brushed, -1.343, 1.787, wz + side * 0.27, 0.04, 1.16, 0.1)
           box(d, dark, -1.368, 1.787, wz + side * 0.219, 0.024, 1.16, 0.036)
           box(d, dark, -1.37, 1.787 + side * 0.548, wz, 0.026, 0.054, 0.451)
         }
@@ -444,133 +435,143 @@ export function buildTrain() {
         0.174,
       )
   }
-  windowPanel(0x12304b, 0, 1.533, 0.115, 2.74, 3.101, 0.278)
-  windowPanel(enamel, 0, 1.535, 0.149, 2.716, 3.065, 0.266)
-  windowPanel(0x061728, 0, 2.126, 0.168, 2.54, 1.689, 0.195)
-  windowPanel(0x495869, 0, 2.793, 0.18, 1.05, 0.306, 0.043)
-  windowPanel(0x030b15, 0, 2.793, 0.187, 1.028, 0.29, 0.041)
-  windowPanel(0x182533, 0, 0.154, 0.188, 2.58, 0.26, 0.092)
-  for (let j = -4; j <= 4; j++)
-    box(body, 0x486171, j * 0.227, 0.148, 0.192, 0.176, 0.032, 0.018)
-  box(body, dark, 0, 0.02, 0.1, 2.57, 0.16, 0.32)
-  box(body, 0x292e35, 0, -0.21, 0.26, 0.46, 0.22, 0.58)
-  box(body, 0xefbb36, 0, -0.19, 0.56, 0.38, 0.059, 0.03)
-  box(body, 0x041a40, 0, 1.38, 0.164, 0.73, 2.56, 0.04)
-  box(body, cobalt, 0, 1.37, 0.19, 0.67, 2.49, 0.02)
-  windowPanel(0x081321, 0, 1.88, 0.219, 0.583, 1.146, 0.116)
-  windowPanel(0x798390, 0, 1.88, 0.222, 0.52, 1.085, 0.093)
-  windowPanel(windscreen, 0, 1.88, 0.229, 0.49, 1.055, 0.081)
-  for (const side of [-1, 1]) {
-    box(body, 0x3d93df, 0.347 * side, 1.43, 0.222, 0.013, 2.22, 0.016)
-    box(body, 0x12273a, 0.294 * side, 0.555, 0.228, 0.022, 0.354, 0.037)
-    box(body, 0x80909c, 0.294 * side, 0.573, 0.251, 0.013, 0.18, 0.014)
-    box(body, 0x0a2340, 1.234 * side, 0.751, 0.178, 0.024, 0.89, 0.017)
-    for (let j = 0; j < 7; j++) {
-      box(
-        body,
-        0x0d2941,
-        0.94 * side,
-        0.325 + 0.035 * j,
-        0.186,
-        0.451,
-        0.018,
-        0.018,
-      )
-      box(
-        body,
-        0x6384a4,
-        0.94 * side,
-        0.339 + 0.035 * j,
-        0.185,
-        0.452,
-        0.006,
-        0.017,
-      )
-    }
-    for (let j = 0; j < 3; j++) {
-      rod(
-        body,
-        0x364757,
-        [0.37 * side, 0.5 + j * 0.37, 0.199],
-        [0.37 * side, 0.594 + j * 0.37, 0.199],
-        0.023,
-      )
-      rod(
-        body,
-        silver,
-        [0.37 * side, 0.524 + j * 0.37, 0.199],
-        [0.37 * side, 0.573 + j * 0.37, 0.199],
-        0.024,
-      )
-    }
-  }
-  panel(body, dest, 0, 2.79, 0.194, 0.88, 0.232)
-  halo(train, 0, 2.79, 0.27, 1.28, 0.52, 0x40caff, 0.55)
-  panel(body, id, -0.87, 1.273, 0.23, 0.359, 0.15)
+  // Pressed stainless front shell and radiused trim. The center door sits
+  // forward of the shell, in front of a recessed black perimeter gasket.
+  const cab = new Fabrication()
+  cab.round(0x928d85, 0, 1.526, -0.055, 2.798, 3.132, 0.419, 0.196, 0.87, 0, 7)
+  cab.round(0x262321, 0, 1.337, 0.153, 0.817, 2.559, 0.045, 0.021, 0.18)
+  cab.round(0x847f76, 0, 1.333, 0.169, 0.72, 2.48, 0.058, 0.028, 0.74)
+  cab.round(0x27292a, 0, 0.018, 0.109, 2.643, 0.145, 0.292, 0.066, 0.41)
+  cab.round(0x65625e, 0, 0.098, 0.222, 2.636, 0.05, 0.068, 0.021)
+  cab.round(0x312f2e, 0, -0.221, 0.233, 0.418, 0.266, 0.63, 0.076)
+  windowPanel(0x5c574f, 0, 2.786, 0.167, 0.892, 0.292, 0.073)
+  windowPanel(0x151617, 0, 2.786, 0.175, 0.841, 0.259, 0.06)
+  windowPanel(0x151719, 0, 1.962, 0.205, 0.6, 1.079, 0.112)
+  windowPanel(0x9c9c95, 0, 1.962, 0.209, 0.554, 1.021, 0.093)
+  windowPanel(windscreen, 0, 1.962, 0.214, 0.508, 0.972, 0.076)
+  panel(body, dest, 0, 2.789, 0.18, 0.764, 0.187)
+  halo(train, 0, 2.79, 0.27, 1.04, 0.472, 0xaceaff, 0.38)
+  panel(body, id, 0, 0.865, 0.208, 0.351, 0.16)
   for (const k of [-1, 1]) {
-    const x = 0.858 * k
-    rod(body, cobalt, [k * 1.24, 0.17, 0.028], [k * 1.24, 2.84, 0.028], 0.138)
-    windowPanel(0x546674, x, 2.066, 0.183, 0.824, 1.324, 0.143)
-    windowPanel(0x030d15, x, 2.066, 0.193, 0.795, 1.294, 0.137)
-    windowPanel(windscreen, x, 2.066, 0.207, 0.736, 1.228, 0.117)
-    windowPanel(0x040d16, x, 2.789, 0.211, 0.514, 0.172, 0.081)
-    for (const dx of [-0.13, 0.13]) {
-      windowPanel(0x6f7880, x + dx, 2.775, 0.214, 0.159, 0.159, 0.079)
-      windowPanel(0x171f29, x + dx, 2.775, 0.22, 0.147, 0.147, 0.073)
-    }
-    rod(body, dark, [x - 0.24, 1.565, 0.224], [x + 0.253, 2.28, 0.224], 0.017)
-    rod(body, 0x0d141b, [x - 0.26, 1.8, 0.23], [x + 0.27, 2.35, 0.23], 0.022)
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3
-      rod(
-        body,
-        0x718393,
-        [x + Math.cos(a) * 0.345, 0.9 + Math.sin(a) * 0.196, 0.223],
-        [x + Math.cos(a) * 0.345, 0.9 + Math.sin(a) * 0.196, 0.254],
-        0.011,
+    const x = 0.828 * k
+    windowPanel(0x635f56, x, 1.879, 0.159, 0.764, 1.437, 0.136)
+    windowPanel(0x161616, x, 1.879, 0.168, 0.735, 1.398, 0.123)
+    windowPanel(windscreen, x, 1.876, 0.177, 0.642, 1.312, 0.105)
+    // Flush rubber seals, exterior blade and pivot.
+    cab.disc(0x282928, x + 0.247 * k, 1.226, 0.193, 0.03, 0.049, 0.41)
+    cab.pipe(
+      0x1e2121,
+      [
+        [x + 0.247 * k, 1.226, 0.22],
+        [x + 0.196 * k, 1.53, 0.222],
+        [x - 0.069 * k, 1.91, 0.228],
+      ],
+      0.011,
+      0.32,
+      7,
+      6,
+    )
+    cab.pipe(
+      0x151819,
+      [
+        [x + 0.048 * k, 1.538, 0.232],
+        [x - 0.17 * k, 2.327, 0.232],
+      ],
+      0.016,
+      0.33,
+      1,
+      8,
+    )
+    for (const y of [0.183, 0.267])
+      cab.pipe(
+        0x716e66,
+        [
+          [x - 0.282, y, 0.159],
+          [x + 0.283, y, 0.159],
+        ],
+        0.009,
+        0.72,
+        1,
+        6,
       )
+    cab.pipe(
+      0x343434,
+      [
+        [x - 0.257, 1.082, 0.168],
+        [x - 0.232, 1.082, 0.219],
+        [x + 0.218, 1.082, 0.219],
+        [x + 0.257, 1.082, 0.168],
+      ],
+      0.017,
+      0.78,
+      10,
+    )
+    cab.pipe(
+      0x787268,
+      [
+        [1.21 * k, 0.316, 0.13],
+        [1.232 * k, 0.393, 0.22],
+        [1.232 * k, 1.175, 0.22],
+        [1.21 * k, 1.232, 0.13],
+      ],
+      0.021,
+      0.92,
+      11,
+    )
+    for (let j = 0; j < 4; j++) {
+      const a = (0.59 + 0.165 * j) * k
+      cab.disc(0x4a4745, a, 2.761, 0.158, 0.082, 0.031)
+      cab.disc(0x13191c, a, 2.761, 0.181, 0.067, 0.02, 0.25)
+      cab.disc(
+        [0x54554f, 0x384946, 0x944e0a, 0xdb3426][j],
+        a,
+        2.761,
+        0.196,
+        0.049,
+        0.02,
+        0.18,
+      )
+      if (j === 3) halo(train, a, 2.761, 0.217, 0.38, 0.38, 0xff2c1b, 0.49)
     }
-    oval(body, 0x132238, x, 0.899, 0.18, 0.398, 0.259, 0.085)
-    oval(body, 0xd2dce4, x, 0.899, 0.202, 0.375, 0.227, 0.084)
     for (const j of [-1, 1]) {
-      const lx = x - j * k * 0.151
-      oval(body, dark, lx, 0.9, 0.263, 0.161, 0.157, 0.043)
-      oval(
-        body,
-        j === 1 ? 0xfffbee : 0x79312a,
+      const lx = x - j * k * 0.155
+      cab.disc(0x504b48, lx, 0.717, 0.157, 0.141, 0.027)
+      cab.disc(0xd1c5ae, lx, 0.717, 0.18, 0.131, 0.035)
+      cab.disc(0x211f1d, lx, 0.717, 0.2, 0.109, 0.021, 0.22)
+      cab.disc(
+        j === 1 ? 0xfff4c8 : 0x692d20,
         lx,
-        0.9,
-        0.29,
-        0.118,
-        0.118,
-        0.044,
+        0.717,
+        0.224,
+        0.092,
+        0.028,
+        0.14,
       )
       if (j === 1) {
-        halo(train, lx, 0.9, 0.36, 2.86, 2.86, 0xffcf8f, 0.42)
-        halo(train, lx, 0.9, 0.36, 1.23, 1.23, 0xffedd1, 0.89)
-        halo(train, lx, 0.9, 0.36, 5.2, 0.19, 0xfef0d1, 0.77)
+        halo(train, lx, 0.717, 0.263, 1.97, 1.97, 0xffc584, 0.45)
+        halo(train, lx, 0.717, 0.263, 0.694, 0.694, 0xffe6ac, 0.92)
       }
-      oval(
-        body,
-        j === 1 ? 0xff4c25 : dark,
-        x + j * 0.134,
-        2.775,
-        0.234,
-        0.067,
-        0.058,
-        0.023,
+    }
+    for (let h = 0; h < 3; h++) {
+      const y = 0.601 + h * 0.304
+      cab.disc(0x534f4d, 0.397 * k, y, 0.192, 0.038, 0.081, 0.82)
+      cab.pipe(
+        0x69655e,
+        [
+          [0, y - 0.203, 0.291],
+          [k * 0.171, y - 0.16, 0.285],
+          [k * 0.394, y, 0.242],
+        ],
+        0.012,
+        0.75,
+        10,
+        6,
       )
     }
-    for (let j = 0; j < 3; j++)
-      rod(
-        body,
-        0x1a2130,
-        [0, 0.36 + j * 0.27, 0.257],
-        [k * 0.39, 0.65 + j * 0.27, 0.239],
-        0.023,
-      )
-    rod(body, silver, [k * 0.326, 0.34, 0.242], [k * 0.326, 1.37, 0.242], 0.014)
+    for (let j = 0; j < 4; j++)
+      cab.disc(0x676058, k * 0.333, 0.27 + j * 0.655, 0.205, 0.013, 0.021)
   }
+  cab.finish(body, 'cab')
   // Reflective sill, fluted roof, small roof seams and corner trim.
   for (let i = 0; i < 4; i++) {
     const z = -7.3 - 14.6 * i
@@ -608,8 +609,11 @@ export function buildTrain() {
   body.parent!.traverse((m) => {
     if (
       m instanceof T.Mesh &&
-      [ribbed, brushed, tint, enamel, windscreen].includes(m.material.map)
+      [ribbed, brushed, tint, windscreen].includes(m.material.map)
     ) {
+      const front = m.material.map === windscreen
+      m.material.customProgramCacheKey = () =>
+        front ? 'front-windscreen' : 'side-finish'
       m.material.onBeforeCompile = (
         shader: T.WebGLProgramParametersWithUniforms,
       ) => {
@@ -626,14 +630,25 @@ export function buildTrain() {
             `
         #include <map_fragment>
         vec3 eye=normalize(cameraPosition-carPos);
+        #if ${front ? 1 : 0}
+          float sky=sin(eye.y*10.+carPos.y*2.7+eye.x*2.);
+          float veil=smoothstep(.89,.96,sky)*.048;
+          float edgeLight=pow(1.-abs(eye.z),3.);
+          diffuseColor.rgb=diffuseColor.rgb*.76+vec3(.83,.92,1.)*(veil+.067*edgeLight);
+        #else
         float fresnel=pow(1.-abs(eye.x),3.);
         float bands=.5+.5*cos((carPos.z-eye.z*3.7)*5.546);
         float shine=pow(bands,5.)*(.5+.5*sin(7.*eye.y));
-        diffuseColor.rgb=diffuseColor.rgb*(.74+.29*bands)+vec3(.50,.78,1.)*(.136*fresnel+.135*shine);
+        float station=1./(1.+pow(abs(mod(carPos.z+eye.z*1.5,6.8)-3.4)*.68,2.));
+        float edge=1.-smoothstep(.04,.53,abs(carPos.y-.23+.22*eye.y));
+        diffuseColor.rgb=diffuseColor.rgb*(.65+.16*bands+.21*station)+vec3(1.,.9,.76)*(.071*fresnel+.078*shine);
+        diffuseColor.rgb+=vec3(.007,.122,.214)*edge*(.38+fresnel*.61);
+        diffuseColor.rgb+=vec3(.17,.106,.067)*station*smoothstep(.6,2.8,carPos.y);
         float roof=sin(eye.y*9.+carPos.y*2.1+eye.x*1.74);
         float glint=smoothstep(.87,1.,roof)*(.02+.14*bands);
-        diffuseColor.rgb+=vec3(.69,.91,1.)*glint;
+        diffuseColor.rgb+=vec3(1.,.94,.86)*glint;
         diffuseColor.rgb*=.73+.27*smoothstep(-28.,-21.,carPos.z);
+        #endif
 
         `,
           )

@@ -19,24 +19,6 @@ import mosaic from './mosaic.webp'
 
 const art = new T.TextureLoader().load(mosaic)
 art.colorSpace = T.SRGBColorSpace
-const enamel = texture(1024, 128, (c, w, h) => {
-  grad(c, [
-    '#e4f9ff',
-    '#1caeff',
-    '#0681db',
-    '#0077d4',
-    '#0860b5',
-    '#064582',
-    '#112539',
-  ])
-  for (let i = 0; i < w; i += 32) {
-    c.fillStyle = '#03132969'
-    c.fillRect(i, 0, 1, h)
-    c.fillStyle = '#ffffff73'
-    c.fillRect(i + 1, 0, 1, h)
-  }
-  noise(c, 10)
-})
 const vault = texture(1024, 512, (c, w, h) => {
   grad(
     c,
@@ -68,28 +50,17 @@ const vault = texture(1024, 512, (c, w, h) => {
   noise(c, 16)
 })
 distress(vault, 2, 3, 0.38)
-const portal = texture(1024, 256, (c, w, h) => {
-  grad(c, ['#31394a', '#a0b6bf', '#fff6e0', '#c6d8df', '#728597', '#232f41'])
-  for (let j = 0; j < h; j += 14)
-    for (let i = 0; i < w; i += 34) {
-      c.fillStyle = '#18233836'
-      c.fillRect(i, j, 34, 1)
-      c.fillRect(i, j, 1, 14)
-    }
-  noise(c, 19)
-})
-distress(portal, 1, 3, 0.28)
 const diffuser = texture(512, 128, (c, w, h) => {
   grad(
     c,
     [
-      '#98b5ce',
-      '#ecfbff',
+      '#968e83',
+      '#fff4dc',
       '#ffffff',
       '#fffefa',
       '#ffffff',
-      '#def5ff',
-      '#93b6d2',
+      '#fff1d6',
+      '#93877a',
     ],
     true,
   )
@@ -109,7 +80,7 @@ export const luminous = new T.MeshBasicMaterial({ map: diffuser })
 // A continuous section through the lower barrel vault and tiled portal.
 // The tracks need clearance out to x=6.35 m on both sides.
 export function architecture(s: T.Group) {
-  const arch = (x: number) => 4.16 - 0.0235 * x * x
+  const arch = (x: number) => 4.205 - 0.0222 * x * x
   function ribbon(
     map: T.Texture,
     z: number,
@@ -133,12 +104,8 @@ export function architecture(s: T.Group) {
     g.computeVertexNormals()
     mesh(s, g, map, 0, 0, 0)
   }
-  ribbon(portal, -27.2, -27.2, 0.27, 0, true)
-  ribbon(enamel, -26.93, -26.93, -0.07, 0.36)
-  ribbon(vault, -27.2, -26.93, 0.36, 0.36)
-  ribbon(vault, -26.93, -27.35, -0.07, -0.07)
   for (let i = 0; i < 8; i++) {
-    const z = -27.35 - 6.8 * i
+    const z = -27.08 - 6.8 * i
     ribbon(vault, z, z - 6.81, 0, 0)
     for (const k of [-1, 1]) {
       box(s, dark, k * 2.35, 3.96, z - 3.4, 0.29, 0.081, 6.8)
@@ -150,13 +117,10 @@ export function architecture(s: T.Group) {
   for (const k of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const z = -3.4 - 6.8 * i
-      box(s, 0x37506b, k * 6.49, 5.71, z, 0.34, 0.22, 6.8)
-      box(s, steel, k * 6.42, 5.573, z, 0.46, 0.068, 6.8)
-      box(s, white, k * 6.47, 5.513, z, 0.118, 0.042, 6.71)
       box(s, 0x182b3a, k * 6.55, 0.285, z, 0.15, 0.085, 6.77)
       box(s, steel, k * 6.48, 0.31, z, 0.048, 0.033, 6.72)
-      box(s, 0x151e26, k * 2.688, 0.004, z, 0.053, 0.007, 6.8)
-      box(s, steel, k * 2.645, 0.005, z, 0.036, 0.008, 6.8)
+      box(s, 0x151e26, k * 2.862, 0.004, z, 0.053, 0.007, 6.8)
+      box(s, steel, k * 2.817, 0.005, z, 0.036, 0.008, 6.8)
       for (let j = 0; j < 6; j++) {
         box(
           s,
@@ -169,10 +133,6 @@ export function architecture(s: T.Group) {
           0.96,
         )
       }
-    }
-    for (let i = 0; i < 5; i++) {
-      box(s, alloy, k * 6.48, 3.99, -0.16 - i * 6.8, 0.27, 3.24, 0.22)
-      box(s, 0x263545, k * 6.445, 5.32, -0.16 - i * 6.8, 0.43, 0.22, 0.31)
     }
   }
   // A recessed mosaic at the upper landing, lit by continuous gallery strips.
@@ -203,25 +163,6 @@ export function architecture(s: T.Group) {
     halo(s, j * 1.85, 6.55, 20.51, 3.62, 1.09, 0xf9c997, 0.31)
   }
 }
-export function seating(s: T.Group, x: number, z: number) {
-  const k = Math.sign(x || 1)
-  for (let i = -1; i <= 1; i++) {
-    const p = z + 0.83 * i
-    box(s, 0x142535, x, 0.562, p, 0.61, 0.073, 0.79)
-    box(s, enamel, x, 0.607, p, 0.598, 0.045, 0.765)
-    box(s, 0x193e58, x + k * 0.262, 0.83, p, 0.089, 0.527, 0.791).rotation.z =
-      -k * 0.125
-    panel(s, enamel, x + k * 0.213, 0.851, p, 0.763, 0.441, -k * half)
-  }
-  for (const a of [-1, 1]) {
-    const p = z + 1.205 * a
-    rod(s, steel, [x - k * 0.255, 0.54, p], [x - k * 0.255, 0.812, p], 0.032)
-    rod(s, 0x9aaab5, [x - k * 0.26, 0.81, p], [x + k * 0.26, 0.81, p], 0.034)
-    box(s, 0x142330, x, 0.047, z + 0.87 * a, 0.556, 0.094, 0.316)
-    panel(s, shade, x, 0.019, z + 0.87 * a, 1.42, 1.05, 0, -half)
-  }
-}
-
 // One print sheet for small details that repeat around the station.
 export const print = texture(1024, 1024, (c) => {
   c.fillStyle = '#091526'
@@ -384,19 +325,10 @@ export function wayfinding(s: T.Group) {
       const z = 1.65 + 1.78 * i
       box(s, alloy, 5.43 * k, 3.748, z, 2.77, 0.35, 0.093)
       box(s, white, 4.357 * k, 3.512, z, 0.17, 0.039, 1.68)
-      box(s, 0xe62d1a, 4.021 * k, 4.86, z, 0.061, 0.072, 1.776)
     }
   }
   for (let j = -3; j <= 3; j++) {
     const x = j * 1.41
-    panel(s, reader, x, 5.228, 15.167, 0.214, 0.188, 0, -half + 0.16)
-    for (const k of [-1, 1]) {
-      box(s, 0x6c8291, x + k * 0.152, 4.496, 14.796, 0.014, 0.838, 0.032)
-      box(s, steel, x + k * 0.148, 5.101, 15.58, 0.017, 0.016, 1.386)
-    }
-    for (const y of [4.25, 4.61, 4.95]) {
-      for (const k of [-1, 1])
-        box(s, 0x1d2531, x + k * 0.126, y, 14.798, 0.013, 0.013, 0.018)
-    }
+    panel(s, reader, x, 5.173, 15.146, 0.196, 0.16, Math.PI, -half + 0.275)
   }
 }

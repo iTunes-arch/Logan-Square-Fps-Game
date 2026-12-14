@@ -219,6 +219,8 @@ const machine = texture(512, 1024, (c, w, h) => {
   c.fillRect(54, 759, 403, 68)
   noise(c, 14)
 })
+export const tubeLight = new T.MeshBasicMaterial({ color: 0xfff3d5 })
+tubeLight.userData.emitter = true
 export function fittings(s: T.Group) {
   for (const k of [-1, 1]) {
     for (let j = 0; j < 13; j++) {
@@ -235,7 +237,8 @@ export function fittings(s: T.Group) {
       const z = 2.8 - j * 3.4
       box(s, weathered, 6.54 * k, 4.1, z, 0.067, 2.38, 0.121)
       box(s, steel, 6.48 * k, 5.26, z, 0.14, 0.08, 0.28)
-      box(s, 0x3b4751, 6.5 * k, 0.71, z, 0.09, 1.26, 0.105)
+      box(s, 0x4e4740, 6.56 * k, 1.35, z, 0.051, 2.78, 0.05)
+      box(s, 0x564f47, 6.545 * k, 1.93, z, 0.076, 0.178, 0.145)
     }
     for (let j = 0; j < 24; j++) {
       const z = (j + 0.5) / 3
@@ -261,15 +264,13 @@ export function fittings(s: T.Group) {
       for (let m = 0; m < 2; m++) {
         rod(
           s,
-          0xf8fdff,
+          tubeLight,
           [6.423 * k, 2.8 + m * 0.07, z - 1],
           [6.423 * k, 2.8 + m * 0.07, z + 1],
-          0.025,
+          0.042,
         )
         box(s, steel, k * 6.42, 2.833, z + (m ? 1 : -1), 0.135, 0.167, 0.058)
       }
-      for (let m = 0; m < 5; m++)
-        box(s, 0x455669, k * 6.47, 2.84, z + 0.47 * (m - 2), 0.146, 0.21, 0.012)
     }
   }
   for (const [x, z, a] of [

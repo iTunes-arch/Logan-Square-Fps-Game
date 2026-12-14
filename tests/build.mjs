@@ -64,9 +64,9 @@ test('offline cache includes all character and environment textures', () => {
   }
 })
 
-test('V5 ships the complete foreground set, Ultra mode and the offline models', () => {
+test('V6 ships the complete foreground set, Ultra mode and the offline models', () => {
   const html = read('index.html')
-  assert.match(html, /LOGAN SQUARE · V5/)
+  assert.match(html, /LOGAN SQUARE · V6/)
   assert.match(html, /value="1080"/)
   const file = read('sw.js').match(/assets\/heritage-[\w-]+\.glb/)?.[0]
   assert.ok(file)

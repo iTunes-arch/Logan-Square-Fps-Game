@@ -118,10 +118,10 @@ polish.onBeforeCompile = (s) => {
  float soft=.5+.5*cos(zone*1.2566+2.51);
  float cut=1.-smoothstep(1.,3.,abs(x));
  float sky=mix(.48,1.27,soft)*cut;
- diffuseColor.rgb=diffuseColor.rgb*(vec3(.68,.79,.94)+vec3(.45,.39,.28)*sky*pulse);
+ diffuseColor.rgb=diffuseColor.rgb*(vec3(.87,.79,.685)+vec3(.45,.39,.28)*sky*pulse);
  float pool=1.-smoothstep(2.,6.,abs(x));
  float overhead=surfacePoint.y>2.?1.:panel*pass;
- diffuseColor.rgb+=vec3(.69,.89,1.)*overhead*light*scuff*(.063+.26*angle*angle)*pulse;
+ diffuseColor.rgb+=vec3(1.,.92,.77)*overhead*light*scuff*(.063+.26*angle*angle)*pulse;
  float lamps=1.-smoothstep(.0,5.,abs(zone-cab-2.));
  float railSide=smoothstep(1.,3.4,x);
  diffuseColor.rgb+=railSide*lamps*vec3(.88,.53,.17)*scuff;
@@ -150,7 +150,7 @@ polish.onBeforeCompile = (s) => {
    vec2 blur=vec2(.001,.007+.008*angle);
    vec3 wet=texture2D(floorView,st+wobble).rgb*.5;
    wet+=.25*(texture2D(floorView,st+wobble+blur).rgb+texture2D(floorView,st+wobble-blur).rgb);
-   outgoingLight=mix(outgoingLight,wet,fade*clamp(.26+.36*angle+scatter*.72,.12,.71));
+   outgoingLight=mix(outgoingLight,wet,fade*clamp(.154+.30*angle+scatter*.64,.08,.57));
  }
  #include <opaque_fragment>`,
       )

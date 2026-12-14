@@ -158,7 +158,7 @@ export function bake(group: T.Group) {
       .clone()
       .applyMatrix4(child.matrix) as T.BufferGeometry
     let mat = child.material
-    if (!mat.map) {
+    if (!mat.map && !mat.userData.emitter) {
       const normal = geo.getAttribute('normal'),
         colors = []
       for (let i = 0; i < normal.count; i++) {
