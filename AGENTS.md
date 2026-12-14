@@ -1,9 +1,9 @@
 # Logan Square project guidance
 
-Wait for the owner's game brief before creating scenes, assets, controls or gameplay.
+The approved game brief is an underground Logan Square station defense game. Preserve the survivor objective upstairs, incoming train waves, breakable props and in-world red-dot sights.
 
 ## Art direction
-Use the baked lighting of Mirror’s Edge (2008) as a reference for soft bounced color, strong daylight and readable shadows. Combine early Xbox 360-era silhouettes and economical geometry with modern material detail and deliberate color grading. Create original Chicago architecture and assets. Test late-afternoon light on one intersection first, subject to the brief.
+Use the baked lighting of Mirror’s Edge (2008) as a reference for soft bounced color, strong daylight and readable shadows. Combine early Xbox 360-era silhouettes and economical geometry with modern material detail and deliberate color grading. Create original Chicago architecture and assets. Use bright coffered lighting, warm floor reflections and cool tunnel shadows.
 
 ## Baseline and provisional budgets
 - ChromeOS, dual-core Celeron N4000, UHD 600, 4 GB shared RAM, 1366 × 768 panel. Use Three.js WebGL 2. Only add a WebGPU path after measuring a benefit.

@@ -1,17 +1,26 @@
-# Logan Square
+# Logan Square • Last Train
 
-Project setup only. The diagnostic page checks WebGL 2 and displays the Three.js revision. See [AGENTS.md](AGENTS.md) for the visual brief and Chromebook targets.
+[Play the browser build](https://itunes-arch.github.io/Logan-Square-Fps-Game/)
 
-## Local development
+An unofficial, fictional survival game set at the Kedzie end of Chicago’s Logan Square Blue Line station. Keep at least one of three survivors alive upstairs. Every cleared wave restores up to 25 health, recharges both projectors and sends another train.
 
-Use Node 24 and run `npm ci`, then `npm run dev`. Follow the printed URL including `/Logan-Square-Fps-Game/`.
+## Controls
 
-Run `npm run build && npm test` to type-check, bundle and verify the Pages paths and PWA output. Run `npm run preview` to serve dist. On localhost or HTTPS, load once online, wait for service worker activation, then reload offline. The cache currently covers the setup page. Plan asset caching separately when models arrive.
+Use WASD to move, Shift to sprint, mouse or arrows to look, left click or Space to fire, right click or Q for the sight, R to recharge, 1 and 2 to switch and P or Escape to pause. Keyboard and mouse are recommended. Settings include resolution, adaptive scaling, sensitivity and frame times.
 
-## GitHub Pages
+## Visual references and scope
 
-Select GitHub Actions under Settings → Pages → Source. Run Build and verify manually on main to publish. For automatic deployments on pushes to main set the repository Actions variable PAGES_ENABLED to true. Pull requests build and test only. Keep dist out of Git.
+- [Chicago-L.org station history and photographs](https://www.chicago-l.org/stations/logan_sq2.html) and the [platform from Kedzie](https://www.chicago-l.org/stations/images/Ohare/logansquare15.jpg) informed the column-free island, stairs, mezzanine, lighting, brickwork, tactile strips and blue arch. The [wall signs](https://www.chicago-l.org/stations/images/Ohare/logansquare16.jpg) informed the wayfinding.
+- [7000-series specifications](https://www.chicago-l.org/trains/roster/7000.html) and the [7010 photo](https://www.chicago-l.org/trains/gallery/images/7000/cta7010-09_20210805a.jpg) informed the approximately 14.6 m car bodies, blue cab, steel ribbing, lamps and windows. The four-car train, track usage, spawn timing and doors are simplified for play.
+- Original procedural geometry, signs, surface textures and synthesized audio. Photographs are references only. Colors use vertex shading, gradients, contact shadows and glow. This is a stylized interpretation. The real 1,025-foot platform is truncated. The mezzanine, props, exits and dimensions are estimates. The stairs connect the two playable levels. Escalators, train interiors and street exits are scenery. Breakable objects include boards, ad displays, glass and bins.
+- Three.js (MIT) and Barlow Condensed (SIL OFL) are distributed via npm.
 
-## Download a build
+## Development
 
-Open a successful Build and verify run under Actions. Under Artifacts, download Logan-Square-web. Extract the ZIP into a folder named Logan-Square-Fps-Game and serve its parent directory over localhost. Open /Logan-Square-Fps-Game/ on that server. Direct file opening is unsupported. GitHub Pages is optional for downloads and may expose the site publicly even for private repositories.
+Use Node 24. Run `npm ci`, then `npm run dev`. Follow the printed URL including `/Logan-Square-Fps-Game/`. Run `npm run build && npm test` for type checks, production bundling and Pages/PWA checks. Run `npm run preview` to serve dist. With localhost or HTTPS, load once online, wait for the service worker to activate, then reload offline.
+
+To compare performance on the target device, enable Frame statistics, disable adaptive scaling and choose Balanced. Start a fresh run, leave the camera in the starting position through the first arrival and record median and P95 frame times as the first pair reaches the stairs. Repeat from the same position at each resolution. See [AGENTS.md](AGENTS.md) for hardware targets.
+
+## Releases
+
+Run Build and verify manually on main to publish to GitHub Pages. Setting the Actions variable PAGES_ENABLED to true also enables automatic deployments on main pushes. The public site exposes only the built app. The workflow also uploads Logan-Square-web. Extract the ZIP into a directory named Logan-Square-Fps-Game and serve its parent directory over localhost. Direct file opening is unsupported.

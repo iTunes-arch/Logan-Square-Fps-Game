@@ -1,0 +1,400 @@
+@import '@fontsource/barlow-condensed/latin-800.css';
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: #060b11;
+  color: #f6f8f9;
+  font:
+    16px Arial,
+    sans-serif;
+  user-select: none;
+  overflow: hidden;
+}
+canvas,
+#vignette,
+main,
+#hurt,
+#hud {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 46%,
+    #000b1b61 100%
+  );
+  pointer-events: none;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5vh 5.4vw;
+  background:
+    linear-gradient(
+      90deg,
+      #020810fa,
+      #040d19e3 23%,
+      #040e1a87 40%,
+      transparent 68%
+    ),
+    linear-gradient(
+      0deg,
+      #020912ce,
+      transparent 21%,
+      transparent 75%,
+      #06101d87
+    );
+}
+header,
+footer,
+.actions,
+nav,
+.brand,
+button,
+.eyebrow,
+.line,
+label {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  font-weight: 900;
+  letter-spacing: 0.045em;
+  gap: 11px;
+  font-size: 18px;
+}
+.brand svg {
+  background: #0575ed;
+  border-radius: 50%;
+  padding: 8px;
+  width: 41px;
+  height: 41px;
+}
+.topnote,
+footer,
+.eyebrow,
+#quit,
+#stats {
+  font: bold 12px monospace;
+  letter-spacing: 0.13em;
+}
+.topnote {
+  border-left: 1px solid #fff5;
+  padding: 4px 19px;
+  margin-left: 19px;
+  color: #c7d6e1;
+}
+nav {
+  margin-left: auto;
+  gap: 9px;
+}
+button,
+select {
+  cursor: pointer;
+  color: white;
+  background: #05121f9e;
+  border: 1px solid #d4edff55;
+  border-radius: 5px;
+  justify-content: center;
+  transition: background 0.16s;
+}
+button:hover,
+button:focus-visible {
+  background: #205d95;
+}
+button:active {
+  transform: translateY(1px);
+}
+nav button,
+#close {
+  height: 43px;
+  width: 43px;
+}
+nav svg {
+  width: 22px;
+  stroke: white;
+  fill: none;
+  stroke-width: 1.8;
+}
+#audio.off:after {
+  position: absolute;
+  content: '';
+  width: 26px;
+  border-top: 2px solid white;
+  transform: rotate(-46deg);
+  box-shadow: 0 2px #12181c;
+}
+.eyebrow {
+  color: #62bbff;
+  letter-spacing: 0.21em;
+  gap: 13px;
+  font-size: clamp(12px, 1.75vh, 17px);
+}
+.eyebrow:before {
+  content: '';
+  width: 36px;
+  height: 3px;
+  background: #1b96ff;
+}
+h1,
+h2,
+.actions button,
+#wave strong,
+#health strong,
+#ammo strong {
+  font-family: 'Barlow Condensed', Impact, sans-serif;
+  font-weight: 800;
+}
+h1 {
+  font-size: min(17.6vh, 12vw);
+  line-height: 0.85;
+  letter-spacing: -0.024em;
+  margin: 2vh 0 3vh;
+  background: url(./ink.png) repeat;
+  color: transparent;
+  background-clip: text;
+}
+p {
+  color: #d5e0ee;
+  line-height: 1.5;
+  font-size: clamp(15px, 2.3vh, 23px);
+  margin: 0;
+}
+.actions {
+  gap: 12px;
+  margin-top: 4vh;
+}
+.actions button {
+  font-size: clamp(17px, 2.6vh, 26px);
+  letter-spacing: 0.055em;
+  height: clamp(47px, 7.6vh, 74px);
+  width: clamp(115px, 11vw, 198px);
+}
+#start {
+  gap: 13px;
+  background: #0378ee;
+  border-color: #339bff;
+  width: clamp(149px, 14vw, 250px);
+  box-shadow: 0 5px 38px #007aff29;
+}
+#start:hover {
+  background: #198fff;
+}
+#start svg {
+  width: 20px;
+}
+#quit {
+  margin-top: 2vh;
+  padding: 12px;
+}
+footer {
+  gap: 15px;
+  color: #cbd8e6;
+}
+#best {
+  margin-left: auto;
+}
+.line {
+  justify-content: space-between;
+  width: 117px;
+  height: 3px;
+  background: #1589ff;
+}
+i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #529ffe;
+}
+i:last-child {
+  background: white;
+  width: 12px;
+  height: 12px;
+  outline: 3px solid #1387ff;
+}
+aside {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94%, 450px);
+  max-height: 92vh;
+  overflow: auto;
+  background: #081625f9;
+  padding: 35px;
+  border: 1px solid #436078;
+  border-radius: 8px;
+  box-shadow: 0 0 0 100vw #010916b8;
+}
+h2 {
+  font-size: 40px;
+  text-transform: uppercase;
+  margin: 0 0 20px;
+}
+#close {
+  position: absolute;
+  top: 28px;
+  right: 24px;
+  font-size: 24px;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  line-height: 2.2;
+}
+dd {
+  text-align: right;
+  margin: 0;
+  color: #8ecdff;
+}
+aside p {
+  font-size: 15px;
+}
+label {
+  justify-content: space-between;
+  padding: 16px 0;
+  border-top: 1px solid #61718765;
+}
+input {
+  accent-color: #168aff;
+}
+select {
+  background: #10263b;
+  padding: 8px;
+}
+#hud {
+  pointer-events: none;
+  text-shadow: 0 2px 6px black;
+  font: bold 14px monospace;
+  letter-spacing: 0.07em;
+}
+#hud > div {
+  position: absolute;
+}
+#wave,
+#team,
+#health,
+#ammo {
+  padding: 10px 16px;
+  background: #04111fc9;
+  border-left: 4px solid #1c98ff;
+}
+#wave,
+#health {
+  left: 3%;
+}
+#team,
+#ammo {
+  right: 3%;
+  text-align: right;
+}
+#wave,
+#team {
+  top: 4%;
+}
+#ammo,
+#health {
+  bottom: 5%;
+}
+strong {
+  font-size: 30px;
+  vertical-align: middle;
+}
+#team span {
+  display: inline-block;
+  margin: 9px 0 0 7px;
+  height: 6px;
+  width: 48px;
+  background: #ffffff40;
+}
+#team b {
+  display: block;
+  height: 100%;
+  background: #59ffd6;
+}
+#cross,
+#hit,
+#notice {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#cross {
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 3px 1px #111;
+}
+#hit {
+  font-size: 36px;
+  color: #ffdc9d;
+}
+#notice {
+  top: 22%;
+  background: #021322d6;
+  padding: 10px 17px;
+  text-align: center;
+}
+#stats {
+  bottom: 1%;
+  left: 3%;
+}
+#hurt {
+  background: radial-gradient(transparent 30%, #e2160dc9);
+  opacity: 0;
+}
+@media (max-height: 550px) {
+  main {
+    padding: 3vh 5vw;
+  }
+  footer {
+    display: none;
+  }
+  #intro {
+    margin: auto 0;
+  }
+  h1 {
+    font-size: 15vh;
+  }
+  .actions {
+    margin-top: 2vh;
+  }
+}
+@media (max-width: 620px) {
+  .topnote {
+    display: none;
+  }
+  h1 {
+    font-size: 20vw;
+  }
+  nav {
+    gap: 3px;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  footer {
+    font-size: 10px;
+  }
+  .line {
+    width: 60px;
+  }
+  #hud {
+    font-size: 11px;
+  }
+  #team span {
+    width: 26px;
+  }
+}

@@ -1,19 +1,127 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#162436">
-  <title>Logan Square · Setup</title>
-  <style>
-    body { margin: 10vw; background: #162436; color: white; font: 1rem system-ui }
-    h1 { font-size: clamp(2rem, 6vw, 5rem); margin: 0 }
-    p { color: #ffc99a }
-  </style>
-</head>
-<body>
-  <h1>Logan Square</h1>
-  <p id="status">Checking graphics support…</p>
-  <script type="module" src="./src/setup.ts"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#08131e" />
+    <link rel="icon" href="/icon-192.png" />
+    <title>Logan Square · Last Train</title>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="vignette"></div>
+    <section id="hud" hidden>
+      <div id="wave"></div>
+      <div id="team"></div>
+      <div id="health"></div>
+      <div id="ammo"></div>
+      <div id="cross"></div>
+      <div id="hit"></div>
+      <div id="notice"></div>
+      <div id="stats"></div>
+      <div id="hurt"></div>
+    </section>
+    <main id="menu">
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 32 32" fill="currentColor">
+            <path
+              fill-rule="evenodd"
+              d="M7 3Q16 0 25 3Q27 4 27 7V22Q27 25 23 25L28 31H24L22 28H10L8 31H4L9 25Q5 25 5 22V7Q5 4 7 3M7 8V16H15V8ZM17 8V16H25V8ZM9 19a2 2 0 1 0 .1 0M23 19a2 2 0 1 0 .1 0M12 4V6H20V4Z"
+            />
+          </svg>
+          BLUE LINE
+        </div>
+        <span class="topnote">CHICAGO &nbsp; / &nbsp; IL</span>
+        <nav>
+          <button id="audio" aria-label="Toggle sound" title="Toggle sound">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14" />
+            </svg>
+          </button>
+          <button id="settings" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9" />
+              <circle cx="9" cy="6" r="2" />
+              <circle cx="16" cy="12" r="2" />
+              <circle cx="10" cy="18" r="2" />
+            </svg>
+          </button>
+          <button id="screen" aria-label="Fullscreen" title="Fullscreen">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6" />
+            </svg>
+          </button>
+        </nav>
+      </header>
+      <div id="intro">
+        <div class="eyebrow" id="tag">ZOMBIE SURVIVAL</div>
+        <h1 id="title">LOGAN<br />SQUARE</h1>
+        <p id="desc">
+          Hold the stairs. Protect the survivors<br />at the turnstiles.
+        </p>
+        <div class="actions">
+          <button id="start">
+            <svg viewBox="0 0 20 20" fill="currentColor">
+              <path d="M4 2L18 10L4 18Z" /></svg
+            ><span id="startText">PLAY</span></button
+          ><button id="help">CONTROLS</button>
+        </div>
+        <button hidden id="quit">RETURN TO TITLE</button>
+      </div>
+      <footer>
+        <div class="line"><i></i><i></i><i></i><i></i><i></i></div>
+        <span>LOGAN SQUARE</span> <span id="best"></span>
+      </footer>
+      <aside hidden id="panel">
+        <button id="close" aria-label="Close">×</button>
+        <div hidden id="options">
+          <h2>Settings</h2>
+          <label
+            >Resolution<select id="quality">
+              <option value="480">Performance · 480p</option>
+              <option value="576" selected>Balanced · 576p</option>
+              <option value="768">High · 768p</option>
+            </select></label
+          >
+          <label
+            >Adaptive resolution<input type="checkbox" id="adaptive" checked
+          /></label>
+          <label
+            >Look sensitivity<input
+              type="range"
+              min="1"
+              max="15"
+              id="sensitivity"
+              value="6"
+          /></label>
+          <label>Frame statistics<input type="checkbox" id="metrics" /></label>
+        </div>
+        <div hidden id="keys">
+          <h2>Controls</h2>
+          <dl>
+            <dt>Move / sprint</dt>
+            <dd>W A S D / Shift</dd>
+            <dt>Look</dt>
+            <dd>Mouse or arrows</dd>
+            <dt>Fire</dt>
+            <dd>Left click / Space</dd>
+            <dt>Aim</dt>
+            <dd>Right click / Q</dd>
+            <dt>Reload</dt>
+            <dd>R</dd>
+            <dt>Swap projector</dt>
+            <dd>1 / 2</dd>
+            <dt>Pause</dt>
+            <dd>Esc / P</dd>
+          </dl>
+          <p>
+            Stop each trainload before they reach the three survivors upstairs.
+            Keep at least one alive. Break cover to clear your view.
+          </p>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
 </html>
