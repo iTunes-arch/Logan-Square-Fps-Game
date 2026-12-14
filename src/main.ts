@@ -10,6 +10,7 @@ import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd, idle } from './actors'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
 import { WAVES_PER_STOP, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
+import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -281,19 +282,18 @@ function updatePieces() {
   if (pieces.instanceColor) pieces.instanceColor.needsUpdate = true
   pieces.instanceMatrix.needsUpdate = true
 }
+const impact = impacts(scene)
 let chipIndex = 0
-function burst(p: T.Vector3, n: number, color: number) {
+function burst(p: T.Vector3, n: number, color: number, size = 1) {
   for (let j = 0; j < n; j++) {
     const b = chips[chipIndex++ % chips.length]
     b.m.position.copy(p)
     b.m.visible = true
     b.color.setHex(color)
     const debris = color !== 0x913124
-    b.m.scale.set(
-      0.013 + rnd() * 0.042,
-      0.024 + rnd() * (debris ? 0.129 : 0.038),
-      debris ? 0.014 : 0.022,
-    )
+    b.m.scale
+      .set(0.013 + rnd() * 0.042, 0.024 + rnd() * (debris ? 0.129 : 0.038), debris ? 0.014 : 0.022)
+      .multiplyScalar(size)
     b.m.rotation.set(rnd() * 4, rnd() * 4, rnd() * 4)
     b.life = 0.28 + rnd() * 0.54
     b.vel.set((rnd() - 0.5) * 4, rnd() * 4, (rnd() - 0.5) * 4)
@@ -343,13 +343,26 @@ function banner(s: string, t = 2) {
   el('notice').textContent = s
   notice = t
 }
+// Pacing: each station's five waves build up, every station further down
+// the line starts harder than the last, and the fifth wave is a final
+// stand in two surges with brutes in the crowd.
+const stopWave = () => ((round - 1) % WAVES_PER_STOP) + 1
+const leg = () => Math.floor((round - 1) / WAVES_PER_STOP)
+const finale = () => stopWave() === WAVES_PER_STOP
+// When the final wave's second surge leaves the train (0: none pending).
+let surge = 0
 function arrival() {
   round++
   phase = 'inbound'
   timer = 0
   train.position.z = level.train.stop - level.train.approach
   openDoors(0)
-  banner('TRAIN INBOUND   /   WAVE ' + round, 3)
+  banner(
+    finale()
+      ? 'FINAL WAVE   /   HOLD UNTIL THE TRAIN BOARDS'
+      : 'TRAIN INBOUND   /   WAVE ' + stopWave() + ' OF ' + WAVES_PER_STOP,
+    3,
+  )
   if (mode !== 'play') return
   fx(152, 45, 5, 0.56)
   fx(620, 85, 6, 0.73, true)
@@ -361,9 +374,15 @@ function spawn() {
   fx(785, 785, 0.4, 0.1)
   fx(605, 605, 0.41, 0.1, false, 0.25)
   fx(3600, 250, 0.8, 0.28, true)
-  const count = Math.min(pool.length, 4 + round * 2)
+  const w = stopWave(),
+    l = leg(),
+    last = finale()
+  const count = Math.min(pool.length, 4 + w * 2 + l * 2 + (last ? 2 : 0))
+  surge = 0
+  // Seconds between groups of four, shorter further down the line.
+  const gap = Math.max(0.8, 1.28 - l * 0.12)
   pool.forEach((e, i) => {
-    e.hp = i < count ? 2 + Math.floor(round / 5) : 0
+    e.hp = i < count ? 2 + l : 0
     e.fall = 0
     e.g.visible = false
     e.lane =
@@ -377,13 +396,20 @@ function spawn() {
     e.g.userData.stride = 1
     e.cool = 0.7
     e.hurt = 0
-    e.spawn = Math.floor(i / 4) * 1.28 + (i % 4) * 0.18 + 0.46
-    e.kind = round >= 4 && i % 6 === 5 ? 2 : round >= 3 && i % 4 === 2 ? 1 : 0
+    e.spawn = Math.floor(i / 4) * gap + (i % 4) * 0.18 + 0.46
+    // The final wave's second half holds back and comes as a second surge.
+    if (last && i >= count / 2) {
+      e.spawn += 7
+      if (i < count && (!surge || e.spawn < surge)) surge = e.spawn
+    }
+    const brute = (w >= 4 || l >= 1) && i % (last ? 5 : 6) === 5 - (last ? 1 : 0)
+    const runner = (w >= 3 || l >= 1) && i % 4 === 2
+    e.kind = brute ? 2 : runner ? 1 : 0
     const size = [1, 0.95, 1.17][e.kind]
     e.g.scale.set(size, size * (0.93 + rnd() * 0.13), size)
     e.g.children[5].visible = e.g.children[6].visible = true
     e.g.rotation.set(0, level.spawn(i, train.position.z, e.g.position), 0)
-    e.speed = (1.32 + Math.min(round * 0.14, 1.74) + rnd() * 0.47) * [1, 1.45, 0.68][e.kind]
+    e.speed = (1.32 + Math.min((w + l * 2) * 0.14, 1.74) + rnd() * 0.47) * [1, 1.45, 0.68][e.kind]
     if (e.hp) e.hp = [e.hp, Math.max(1, e.hp - 1), Math.ceil(e.hp * 2.5)][e.kind]
   })
 }
@@ -417,6 +443,7 @@ function reset() {
     p.group.visible = true
   }
   for (const b of chips) b.life = 0
+  impact.clear()
   fade(0)
   if (run && mode === 'play') {
     // Arriving by train: the run carries on inside the car as it pulls in.
@@ -699,7 +726,9 @@ function shoot() {
   cam.getWorldDirection(ray.direction)
   let distance = 75,
     enemy: (typeof pool)[number] | undefined,
-    prop: (typeof props)[number] | undefined
+    prop: (typeof props)[number] | undefined,
+    wall: T.Box3 | undefined,
+    ground = false
   const sphere = new T.Sphere()
   let head = false
   for (const e of pool) {
@@ -726,6 +755,7 @@ function shoot() {
     ) {
       distance = point.distanceTo(cam.position)
       enemy = undefined
+      wall = b
     }
   for (const p of props)
     if (
@@ -736,16 +766,31 @@ function shoot() {
       distance = point.distanceTo(cam.position)
       enemy = undefined
       prop = p
+      wall = undefined
     }
+  const face = v()
+  const stop = level.bulletStop?.(ray.origin, ray.direction, distance, face) ?? distance
+  let solid = false
+  if (stop < distance) {
+    distance = stop
+    enemy = prop = wall = undefined
+    solid = true
+  }
   for (let d = 0.15; d < distance; d += 0.16) {
     ray.at(d, point)
     if (point.y < level.floor(point.x, point.z, point.y + 0.5) - 0.08) {
-      enemy = prop = undefined
+      enemy = prop = wall = undefined
+      ground = true
+      solid = false
       distance = d
       break
     }
   }
   ray.at(distance, point)
+  if (ground) point.y = level.floor(point.x, point.z, point.y + 0.5)
+  // Tracer from just under and right of the eye, where the muzzle is.
+  const muzzle = v(0.09, -0.08, -0.55).applyQuaternion(cam.quaternion).add(cam.position)
+  impact.tracer(muzzle, point)
   const spec = arsenal[weapon]
   function hurt(e: (typeof pool)[number], amount: number, p: T.Vector3) {
     e.hp -= amount
@@ -782,7 +827,39 @@ function shoot() {
       prop.group.visible = false
       fx(prop.glass ? 12000 : 2200, 400, 0.63, 0.43, true)
     }
-  } else if (!enemy && distance < 75) burst(point, 4, 0xebcc88)
+  } else if (!enemy && distance < 75)
+    strike(point, ground, wall, distance, solid ? face : undefined)
+}
+const CHIP: Record<Surface, number> = {
+  metal: 0x2a2b2d,
+  stone: 0x8f877a,
+  wood: 0x4a3422,
+  glass: 0xb1e5ff,
+}
+// A bullet hit the station itself: a hole, sparks or dust by material,
+// chips and a sound that arrives a moment later from far away.
+function strike(
+  p: T.Vector3,
+  ground: boolean,
+  wall: T.Box3 | undefined,
+  distance: number,
+  face?: T.Vector3,
+) {
+  const n = ground
+    ? v(0, 1, 0)
+    : wall
+      ? boxNormal(wall, p, v())
+      : (face ?? ray.direction.clone().negate())
+  const surface =
+    level.surface?.(p, n, wall) ?? (ground ? 'stone' : wall ? boxSurface(wall) : 'stone')
+  impact.hit(p, n, surface)
+  burst(v().copy(p).addScaledVector(n, 0.05), surface === 'metal' ? 2 : 5, CHIP[surface], 0.4)
+  const late = distance / 340
+  if (surface === 'metal') {
+    fx(3600 + rnd() * 900, 1900, 0.16, 0.05, false, late)
+    fx(6000, 1200, 0.05, 0.09, true, late)
+  } else if (surface === 'wood') fx(900, 220, 0.08, 0.11, true, late)
+  else fx(1500, 260, 0.09, 0.1, true, late)
 }
 // Between stations: the train waits for the player, carries them out of
 // the station and, on the next page, into the next one.
@@ -871,6 +948,11 @@ function updateWave(dt: number) {
     if (timer > 5) arrival()
   } else {
     openDoors(Math.min(1, timer * 1.56))
+    if (surge && timer >= surge) {
+      surge = 0
+      banner('SECOND SURGE   /   MORE COMING OFF THE TRAIN', 2.5)
+      fx(120, 40, 1.2, 0.3, true)
+    }
     for (const e of pool) {
       if (e.fall > 0) {
         e.fall -= dt
@@ -1111,6 +1193,7 @@ function play(dt: number) {
         -[0.744, 0.84, 0.86, 0.39][weapon],
       ).applyQuaternion(guns[weapon].g.quaternion),
     )
+  impact.tick(dt, cam)
   for (const b of chips)
     if (b.life > 0) {
       b.m.position.addScaledVector(b.vel, dt)

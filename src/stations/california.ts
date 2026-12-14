@@ -32,6 +32,8 @@ const lightmaps = import.meta.glob('../assets/california/lm-*.webp', {
 }) as Record<string, string>
 
 const DECK = 6.6
+// Roof line of the station house, for telling its walls from the steel.
+const HOUSE_TOP = 4.6
 const STAIR_TOP = -0.2
 const STAIR_FOOT = -14.3
 const STAIR_X0 = -9.4,
@@ -93,6 +95,13 @@ function inside(ring: [number, number][], x: number, z: number) {
   return c
 }
 const room = inset(HOUSE, 0.72)
+// Faces of the station house walls that stop bullets: outside and inside
+// of the brick, without the front on California Avenue (doors and glass).
+const brick = [HOUSE, inset(HOUSE, 0.42)].flatMap((ring) =>
+  ring
+    .map((a, i) => [a, ring[(i + 1) % ring.length]] as const)
+    .filter(([a, b]) => Math.max(a[1], b[1]) > 9.2),
+)
 const inHouse = (x: number, z: number) => inside(room, x, z)
 
 // Material table: texture set, tile size in metres and PBR response.
@@ -505,6 +514,36 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
     footer: 'CALIFORNIA · V8',
     walls,
     props,
+    // The deck is timber, the street and stairs concrete, the station house
+    // plaster; the rest (columns, railings, shelter, turnstiles) is steel.
+    bulletStop(o, d, max, n) {
+      let best = max
+      for (const [a, b] of brick) {
+        const ex = b[0] - a[0],
+          ez = b[1] - a[1]
+        const den = d.x * ez - d.z * ex
+        if (Math.abs(den) < 1e-6) continue
+        const ax = a[0] - o.x,
+          az = a[1] - o.z
+        const t = (ax * ez - az * ex) / den
+        const u = (ax * d.z - az * d.x) / den
+        if (t <= 0.05 || t >= best || u < 0 || u > 1) continue
+        const y = o.y + d.y * t
+        if (y < 0 || y > HOUSE_TOP) continue
+        best = t
+        n.set(-ez, 0, ex).normalize()
+        if (n.dot(d) > 0) n.negate()
+      }
+      return best
+    },
+    surface(p, n, b) {
+      if (n.y > 0.7) return p.y > DECK - 0.3 ? 'wood' : 'stone'
+      if (!b) return undefined
+      if (p.y > DECK - 0.1 && b.min.x > -7.15 && b.max.x < -6.55 && b.max.y < DECK + 0.9)
+        return 'wood' // bench
+      if (p.x > 7.6 && p.y < HOUSE_TOP && b.max.x - b.min.x > 0.5) return 'stone'
+      return 'metal'
+    },
     gate: GATE,
     train: { x: -1.9, y: DECK, stop: 30, title: 28.14, approach: 70.7 },
     survivors: [

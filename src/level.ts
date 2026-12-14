@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import type { Surface } from './impacts'
 
 // Everything the shared game loop needs to know about one station. Each
 // station module builds its own scene, lighting and render pipeline and
@@ -60,6 +61,12 @@ export interface Station {
   floor(x: number, z: number, y: number): number
   // True where the player may not stand.
   outside(x: number, z: number, y: number): boolean
+  // Distance along a shot (origin o, unit direction d) to a solid surface
+  // that has no collision box, up to max; writes its outward normal to n.
+  bulletStop?(o: T.Vector3, d: T.Vector3, max: number, n: T.Vector3): number
+  // What a bullet hit at p (outward normal n, collision box if any) is
+  // made of. Without it, thin boxes are steel and the rest masonry.
+  surface?(p: T.Vector3, n: T.Vector3, box?: T.Box3): Surface | undefined
   // Highest head position for a jump.
   ceiling(x: number, z: number, y: number): number
   // Rise per metre travelled in +z (0 on level ground).
