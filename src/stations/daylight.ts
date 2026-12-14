@@ -44,7 +44,7 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
   })
   const blur = new FullScreenQuad(blurShader)
   const pixel = new T.Vector2()
-  const exposure = { value: 0.92 }
+  const exposure = { value: 1.25 }
   const composite = new T.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
@@ -71,6 +71,10 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
       c=(c+12.47393)/16.500999;
       vec3 x2=c*c,x4=x2*x2;
       c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;
+      // AgX "punchy" look: deeper midtones and richer colour for strong daylight.
+      c=pow(max(c,vec3(0.)),vec3(1.3));
+      float l=dot(c,vec3(.2126,.7152,.0722));
+      c=l+(c-l)*1.35;
       c=outM*c;
       return clamp(c,0.,1.);
     }
