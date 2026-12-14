@@ -1,3 +1,4 @@
+import { reflection } from './reflection'
 import * as T from 'three'
 import surfaces from './surfaces.webp'
 import { texture, grad, noise, rnd } from './art'
@@ -87,6 +88,7 @@ export function updateReflections(z: number, t: number) {
 }
 export const polish = new T.MeshBasicMaterial()
 polish.onBeforeCompile = (s) => {
+  Object.assign(s.uniforms, reflection)
   s.uniforms.cab = headlight
   s.uniforms.pulse = pulse
   s.vertexShader =
@@ -96,10 +98,11 @@ polish.onBeforeCompile = (s) => {
       '#include <project_vertex>\n surfacePoint=(modelMatrix*vec4(transformed,1.)).xyz;',
     )
   s.fragmentShader =
-    'uniform float cab,pulse;varying vec3 surfacePoint;\n' +
-    s.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
+    'uniform sampler2D floorView;uniform mat4 floorMatrix;uniform float floorHeight,cab,pulse;varying vec3 surfacePoint;\n' +
+    s.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
  #include <map_fragment>
  vec3 eye=cameraPosition-surfacePoint;
  float scatter=diffuseColor.g-.29;
@@ -115,10 +118,10 @@ polish.onBeforeCompile = (s) => {
  float soft=.5+.5*cos(zone*1.2566+2.51);
  float cut=1.-smoothstep(1.,3.,abs(x));
  float sky=mix(.48,1.27,soft)*cut;
- diffuseColor.rgb=diffuseColor.rgb*(vec3(.62,.83,1.16)+vec3(.96,.84,.52)*sky*pulse);
+ diffuseColor.rgb=diffuseColor.rgb*(vec3(.68,.79,.94)+vec3(.45,.39,.28)*sky*pulse);
  float pool=1.-smoothstep(2.,6.,abs(x));
  float overhead=surfacePoint.y>2.?1.:panel*pass;
- diffuseColor.rgb+=vec3(.69,.89,1.)*overhead*light*scuff*(.075+.48*angle*angle)*pulse;
+ diffuseColor.rgb+=vec3(.69,.89,1.)*overhead*light*scuff*(.063+.26*angle*angle)*pulse;
  float lamps=1.-smoothstep(.0,5.,abs(zone-cab-2.));
  float railSide=smoothstep(1.,3.4,x);
  diffuseColor.rgb+=railSide*lamps*vec3(.88,.53,.17)*scuff;
@@ -132,7 +135,23 @@ polish.onBeforeCompile = (s) => {
  float shadows=1.-smoothstep(.0,1.9,abs(zone-15.55));
  diffuseColor.rgb*=1.-shadows*(.31+.3*cos(x*4.456));
 
- diffuseColor.rgb+=vec3(.09,.036,.01)*scuff;
+ diffuseColor.rgb+=vec3(.042,.021,.01)*scuff;
  `,
-    )
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+ if(abs(floorHeight-surfacePoint.y)<.1){
+   vec4 proj=floorMatrix*vec4(surfacePoint.x,-surfacePoint.z,0.,1.);
+   vec2 st=proj.xy/max(proj.w,.0001);
+   vec2 border=min(st,1.-st);
+   float fade=smoothstep(.0,.08,min(border.x,border.y));
+   vec2 wobble=vec2(.018,.064)*(scatter-.036);
+   vec2 blur=vec2(.001,.007+.008*angle);
+   vec3 wet=texture2D(floorView,st+wobble).rgb*.5;
+   wet+=.25*(texture2D(floorView,st+wobble+blur).rgb+texture2D(floorView,st+wobble-blur).rgb);
+   outgoingLight=mix(outgoingLight,wet,fade*clamp(.26+.36*angle+scatter*.72,.12,.71));
+ }
+ #include <opaque_fragment>`,
+      )
 }

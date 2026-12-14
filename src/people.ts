@@ -72,7 +72,7 @@ cloth.onBeforeCompile = (shader) => {
  float warm=pool*clamp(1.23-abs(actorPoint.x)*.24,0.,1.);
  float rim=1.-abs(dot(normalize(transformedNormal),normalize(mvPosition.xyz)));
  vColor.rgb*=mix(vec3(.61,.79,1.08),vec3(1.53,1.31,1.09),warm);
- vColor.rgb+=vec3(.29,.73,1.)*rim*rim*rim;
+ vColor.rgb+=vec3(.17,.32,.46)*rim*rim*rim*min(1.,vColor.r*3.);
  if(expression.w<0.)vColor.rgb=mix(vColor.rgb,vec3(.1,2.4,4.),.58);
 
  `,

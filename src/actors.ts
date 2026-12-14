@@ -1,3 +1,4 @@
+import { finishProp, casing } from './props'
 import { distress } from './finish'
 import * as T from 'three'
 import {
@@ -10,7 +11,6 @@ import {
   texture,
   grad,
   noise,
-  bake,
   mesh,
   halo,
 } from './art'
@@ -91,8 +91,8 @@ export function blaster(index: number) {
       0.012,
     )
   }
-  for (let j = 0; j < 22; j++)
-    box(g, 0x27333c, 0, -0.034, -0.055 - j * 0.024, 0.119, 0.014, 0.012)
+  for (let j = 0; j < 14; j++)
+    box(g, 0x27333c, 0, -0.034, -0.061 - j * 0.039, 0.111, 0.014, 0.024)
   rod(g, ink, [0, -0.13, -0.66], [0, -0.13, -0.828], 0.045)
   rod(g, trim, [0, -0.13, -0.724], [0, -0.13, -0.745], 0.048)
   rod(g, soft, [-0.331, -0.391, 0.08], [-0.117, -0.196, -0.447], 0.085)
@@ -180,7 +180,8 @@ export function blaster(index: number) {
   }
   const dot = oval(g, 0xff2612, 0, 0, z, 0.003, 0.003, 0.001)
   const glow = halo(g, 0, 0, z + 0.003, 0.023, 0.023, 0xff1000, 0.96)
-  bake(g)
+  casing(g, !!index)
+  finishProp(g)
   return { g, glow, dot }
 }
 

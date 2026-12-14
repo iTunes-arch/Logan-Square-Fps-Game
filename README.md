@@ -37,3 +37,16 @@ To compare performance on the target device, enable Frame statistics, disable ad
 ## Releases
 
 Run Build and verify manually on main to publish to GitHub Pages. Setting the Actions variable PAGES_ENABLED to true also enables automatic deployments on main pushes. The public site exposes only the built app. The workflow also uploads Logan-Square-web. Extract the ZIP into a directory named Logan-Square-Fps-Game and serve its parent directory over localhost. Direct file opening is unsupported.
+
+### V4 lighting and materials
+
+The platform, mezzanine and stairwell use an offline 2048² lightmap. The baker traces soft area shadows and ambient occlusion and estimates the color of indirect illumination. The mural is original generated artwork. The street diagrams and assistance points are illustrative scenery. High resolution adds a reduced-resolution planar reflection and a soft glow filter. Only the nearest floor is reflected, with updates spread across frames. At lower resolutions the floor uses analytical highlights. Frame Stats includes the extra draw calls on frames with captures.
+
+The atlas is checked in. After changing fixed station geometry, regenerate it with the Vite dev server running. The optional baker needs Embree 4 development headers, GCC with OpenMP, ImageMagick, Python Playwright and Chromium at /usr/bin/chromium. Adjust the local URL to match the port Vite printed.
+
+```sh
+g++ -std=c++17 -O3 -fopenmp tools/light.cpp -lembree4 -o /tmp/logan-light
+python tools/export.py http://localhost:5173 > /tmp/logan-scene.txt
+/tmp/logan-light 96 < /tmp/logan-scene.txt > /tmp/logan-light.rgb
+convert -size 2048x2048 -depth 8 rgb:/tmp/logan-light.rgb -define webp:lossless=true src/radiance.webp
+```

@@ -1,3 +1,11 @@
+import {
+  architecture,
+  seating,
+  luminous,
+  wayfinding,
+  print,
+} from './architecture'
+import { lightStation } from './lighting'
 import canopyImage from './canopy.webp'
 import posters from './posters.webp'
 import { distress, concrete, timber, alloy, cladding, polish } from './finish'
@@ -40,10 +48,10 @@ const floor = texture(1024, 1024, (c, w, h) => {
     [
       '#363941',
       '#72787a',
-      '#978f82',
-      '#a5a39c',
-      '#a5a094',
-      '#88867d',
+      '#979d9e',
+      '#acb8be',
+      '#adb2ae',
+      '#949ba4',
       '#777778',
       '#363f4d',
     ],
@@ -74,7 +82,7 @@ const floor = texture(1024, 1024, (c, w, h) => {
       256 + j * 512,
       433,
     )
-    light.addColorStop(0, '#fff8d95f')
+    light.addColorStop(0, '#fff8de41')
     light.addColorStop(1, '#ffe4bc00')
     c.fillStyle = light
     c.fillRect(0, 0, w, h)
@@ -83,7 +91,7 @@ const floor = texture(1024, 1024, (c, w, h) => {
     c.fillStyle = '#ffeecf1a'
     c.fillRect(w * 0.45 + (rnd() - 0.5) * 164, rnd() * h, rnd() * 135, 1)
   }
-  noise(c, 37)
+  noise(c, 26)
 })
 const edge = texture(128, 256, (c, w, h) => {
   grad(c, ['#004c95', '#0b9dee', '#118ce2', '#0360bb'], true)
@@ -130,7 +138,7 @@ const brick = texture(1024, 1024, (c, w, h) => {
   noise(c, 21)
 })
 distress(floor, 0, 3, 0.62)
-distress(brick, 1, 4, 0.59)
+distress(brick, 1, 4, 0.39)
 distress(steel, 3, 2, 0.34)
 distress(edge, 2, 1, 0.26)
 polish.map = floor
@@ -344,11 +352,11 @@ export function station(scene: T.Scene) {
       for (const i of [-1, 1])
         box(g, silver, 0.51 * i, 0.22, 0, 0.07, 0.44, 0.13)
     } else if (kind === 'bin') {
-      rod(g, 0x747d82, [0, 0, 0], [0, 1, 0], 0.33)
+      rod(g, 0x172230, [0, 0, 0], [0, 1, 0], 0.33)
       for (let i = 0; i < 16; i++)
         box(
           g,
-          0xe1e5e2,
+          0x747f87,
           Math.cos(i * 0.393) * 0.33,
           0.45,
           Math.sin(i * 0.393) * 0.33,
@@ -357,7 +365,7 @@ export function station(scene: T.Scene) {
           0.04,
         )
       for (const y of [0.09, 0.19, 0.72, 0.86])
-        rod(g, 0xf6f4ea, [0, y, 0], [0, y + 0.03, 0], 0.355)
+        rod(g, 0xa8bac1, [0, y, 0], [0, y + 0.03, 0], 0.355)
       rod(g, silver, [0, 0.9, 0], [0, 0.99, 0], 0.355)
       rod(g, dark, [0, 0.998, 0], [0, 1.01, 0], 0.265)
     } else if (kind === 'pane') {
@@ -474,7 +482,8 @@ export function station(scene: T.Scene) {
       panel(s, brick, k * 6.64, 2.34, z, 6.8, 7.8, -k * half)
       box(s, dark, k * 6.61, 2.25, z + 3.38, 0.06, 6.8, 0.04)
       panel(s, sign, k * 6.54, 2.13, z, 4.55, 0.64, -k * half)
-      if (i % 3 !== 0) panel(s, route, k * 6.57, 1.02, z, 3.4, 1.14, -k * half)
+      if ((i + (k > 0 ? 1 : 0)) % 3 !== 0)
+        panel(s, route, k * 6.57, 1.02, z, 3.4, 1.14, -k * half)
       else
         for (let n = -1; n <= 1; n++)
           panel(
@@ -500,7 +509,7 @@ export function station(scene: T.Scene) {
       for (let j = 0; j < 6; j++) {
         box(
           s,
-          j === 3 ? flicker : 0xfbffff,
+          j === 3 ? flicker : luminous,
           0,
           5.813,
           z - 2.83 + j * 1.133,
@@ -510,21 +519,6 @@ export function station(scene: T.Scene) {
         )
         box(s, 0x8f9da6, 0, 5.86, z - 3.4 + j * 1.133, 4.61, 0.235, 0.18)
       }
-    } else if (i >= 4) {
-      for (let j = -6; j <= 6; j++) {
-        const a = j * 0.116
-        box(
-          s,
-          concrete,
-          9.58 * Math.sin(a),
-          -5.26 + 9.58 * Math.cos(a),
-          z,
-          1.16,
-          0.13,
-          6.81,
-        ).rotation.z = -a
-      }
-      for (const k of [-1, 1]) box(s, white, k * 1.92, 3.97, z, 0.12, 0.15, 6.4)
     }
   }
   for (const k of [-1, 1]) {
@@ -547,14 +541,9 @@ export function station(scene: T.Scene) {
         0.08,
         27.1,
       )
-    box(s, 0x696862, 5.2 * k, 4.92, -27.2, 3.1, 2, 0.55)
   }
-  for (let j = -10; j <= 10; j++) {
-    const x = j * 0.63,
-      y = 4.18 - x * x * 0.049
-    box(s, concrete, x, (y + 6.15) / 2, -27.2, 0.65, 6.15 - y, 0.45)
-    box(s, blue, x, y, -26.95, 0.69, 0.44, 0.15).rotation.z = -x * 0.098
-  }
+  architecture(s)
+  wayfinding(s)
   function suspended(y: number, z: number, p: T.Texture) {
     for (const k of [-1, 1])
       box(s, 0x64717d, k * 1.38, (y + 5.8) / 2, z, 0.04, 5.8 - y, 0.04)
@@ -571,6 +560,7 @@ export function station(scene: T.Scene) {
     [1.89, -20.1],
     [0, -42],
   ]) {
+    seating(s, x, z)
     box(s, granite, x, 0.48, z, 0.72, 0.13, 2.53)
     box(s, granite, x + Math.sign(x || 1) * 0.295, 0.77, z, 0.124, 0.61, 2.53)
     for (const d of [-0.87, 0.87])
@@ -592,6 +582,8 @@ export function station(scene: T.Scene) {
   suspended(3.43, -12, name)
   suspended(3.32, -23, strip)
   suspended(5.38, 2, exit)
+  panel(s, name, 0, 5.45, 2.103, 3.65, 0.65)
+  panel(s, name, 0, 6.89, 21.074, 2.56, 0.373, Math.PI)
   box(s, 0x071625, 0, 2, -81, 14, 9, 1)
   box(s, 0x222633, 0, 1, 13.61, 14, 5, 0.3)
   // Kedzie stair and cantilevered mezzanine
@@ -650,23 +642,12 @@ export function station(scene: T.Scene) {
     box(s, 0x444c55, 5 * k, 1.6, 12.9, 3.3, 4.5, 1.4)
   }
   for (let j = 0; j < 6; j++)
-    box(s, white, 0, 7.14, 0.58 + j * 1.13, 5, 0.084, 0.92)
+    box(s, luminous, 0, 7.14, 0.58 + j * 1.13, 5, 0.084, 0.92)
   box(s, concrete, 0, 7.35, 14.25, 13.4, 0.3, 15.5)
   for (let j = 0; j < 7; j++)
     for (let i = -2; i <= 2; i++)
-      box(s, white, 2.52 * i, 7.17, 9 + j * 2, 2.23, 0.09, 1.64)
+      box(s, luminous, 2.52 * i, 7.17, 9 + j * 2, 2.43, 0.09, 1.89)
   box(s, 0x98928a, 0, 5.47, 21.45, 13.5, 3, 0.3)
-  for (let j = -2; j <= 2; j++)
-    panel(
-      s,
-      j === 0 ? name : ads[j + 2 === 3 ? 2 : 0],
-      j * 2.5,
-      5.56,
-      21.27,
-      j === 0 ? 3.6 : 1.28,
-      j === 0 ? 0.72 : 1.8,
-      Math.PI,
-    )
   for (let i = -3; i <= 3; i++) {
     const x = i * 1.41
     box(s, steel, x, 4.52, 15.55, 0.36, 1.04, 1.42)
@@ -674,7 +655,7 @@ export function station(scene: T.Scene) {
     box(s, alloy, x, 4.5, 14.83, 0.32, 0.926, 0.049)
     box(s, dark, x, 4.876, 14.79, 0.26, 0.2, 0.06)
     box(s, 0x475158, x, 5.143, 15.17, 0.255, 0.12, 0.264).rotation.x = 0.16
-    box(s, 0x43ffaf, x, 5.214, 15.17, 0.195, 0.017, 0.202).rotation.x = 0.16
+    box(s, 0x147b69, x, 5.214, 15.17, 0.195, 0.017, 0.202).rotation.x = 0.16
     for (let j = 0; j < 6; j++)
       box(s, 0x233047, x, 4.167 + j * 0.037, 14.799, 0.245, 0.013, 0.01)
     rod(s, dark, [x + 0.16, 4.7, 15.55], [x + 0.27, 4.7, 15.55], 0.154)
@@ -697,6 +678,8 @@ export function station(scene: T.Scene) {
     prop(1.88 * k, 4, 11.1, 'wood')
     prop(k * 2.47, 0, -17, 'bin')
   }
+  obstacle(-2.13, 1.5, -11.18, 0.33, 3, 0.25)
+  obstacle(2.15, 1.5, -19.04, 0.33, 3, 0.25)
   prop(-2.55, 0, -5, 'ad')
   prop(2.35, 0, -13, 'ad')
   prop(-1.6, 0, -22, 'wood')
@@ -717,14 +700,6 @@ export function station(scene: T.Scene) {
       )
     }
   }
-  const address = label(
-    '2620 N Milwaukee Ave   •   Chicago',
-    '#0e2439',
-    '#f0faff',
-    704,
-    78,
-  )
-  panel(s, address, 0, 5.016, 21.234, 3.9, 0.42, Math.PI)
   for (const k of [-1, 1]) {
     // Glazed ticket booth detailing and red wayfinding accents.
     for (let i = 0; i < 7; i++) {
@@ -757,19 +732,25 @@ export function station(scene: T.Scene) {
     box(s, j % 2 ? dark : 0xffbf51, j * 0.214, 0.98, -36.34, 0.218, 0.12, 0.044)
   }
   panel(s, closed, 0, 1.31, -36.29, 2.1, 0.31)
-  for (let j = 0; j < 145; j++) {
-    const z = -rnd() * 30,
-      x = (rnd() - 0.5) * 6
+  // Isolate debris placement from the random stream for material grain.
+  let litterSeed = 707
+  function debris() {
+    litterSeed = (litterSeed * 16807) % 2147483647
+    return litterSeed / 2147483647
+  }
+  for (let j = 0; j < 51; j++) {
+    const z = -debris() * 30,
+      x = (debris() - 0.5) * 6
     box(
       s,
       j % 4 ? 0x413b39 : 0xeee1ba,
       x,
       0.014,
       z,
-      0.03 + rnd() * 0.12,
+      0.03 + debris() * 0.12,
       0.01,
-      0.024 + rnd() * 0.12,
-    ).rotation.y = rnd() * 5
+      0.024 + debris() * 0.12,
+    ).rotation.y = debris() * 5
   }
   for (let i = -3; i <= 3; i++)
     panel(s, shade, i * 1.41, 4.025, 15.55, 1.86, 3.57, 0, -half)
@@ -829,4 +810,5 @@ export function station(scene: T.Scene) {
   }
   batchHalos(s)
   bake(s)
+  lightStation(s, [flicker, luminous], [route, print, ...ads, sign])
 }

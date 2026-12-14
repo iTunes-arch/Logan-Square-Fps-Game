@@ -46,15 +46,66 @@ const enamel = texture(512, 512, (c) => {
   )
   noise(c, 10)
 })
-const logo = texture(128, 128, (c) => {
-  c.fillStyle = '#0076ce'
-  c.fillRect(0, 0, 128, 128)
-  c.fillStyle = 'white'
-  c.font = 'bold 77px Arial'
-  c.fillText('cta', 9, 88)
-  c.fillStyle = '#e43841'
-  c.fillRect(0, 105, 128, 12)
+const logo = texture(256, 256, (c) => {
+  grad(c, ['#096ed7', '#0060b4', '#0b508e'])
+  c.fillStyle = '#fff'
+  c.font = 'bold 148px Arial'
+  c.textAlign = 'center'
+  c.fillText('cta', 128, 173, 212)
+  c.fillStyle = '#ff392e'
+  c.fillRect(0, 196, 256, 19)
 })
+const windscreen = texture(512, 768, (c, w, h) => {
+  grad(c, ['#070e1a', '#13232f', '#3c5c71', '#0c1f31', '#122032', '#080f1a'])
+  const tint = c.createLinearGradient(0, 0, w, 0)
+  ;['#051429da', '#86b7d60a', '#dff8ff2a', '#18355511', '#030913a6'].forEach(
+    (v, i) => tint.addColorStop(i / 4, v),
+  )
+  c.fillStyle = tint
+  c.fillRect(0, 0, w, h)
+  for (let i = 0; i < 16; i++) {
+    c.fillStyle = i % 2 ? '#d3ecff28' : '#abd1e618'
+    c.fillRect(i * 34, 40 + ((i * 73) % 263), 2, 376)
+  }
+  c.save()
+  c.translate(0, 120)
+  c.rotate(-0.28)
+  for (let i = 0; i < 9; i++) {
+    c.fillStyle = 'rgba(192,233,255,' + (0.27 - i * 0.021) + ')'
+    c.fillRect(0, 52 * i, 520, 31 - i * 2)
+  }
+  c.restore()
+  c.fillStyle = '#05101b60'
+  c.fillRect(55, 635, 345, 133)
+  noise(c, 10)
+})
+// Flat laminated glass with a radiused perimeter. Keep the generated UVs
+// normalized so the screen print follows the curved gasket.
+function windowPanel(
+  p: number | T.Texture,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  r: number,
+  yaw = 0,
+) {
+  const shape = new T.Shape(),
+    a = w / 2,
+    b = h / 2
+  shape.moveTo(a - r, -b)
+  shape.absarc(a - r, -b + r, r, -half, 0, false)
+  shape.absarc(a - r, b - r, r, 0, half, false)
+  shape.absarc(-a + r, b - r, r, half, Math.PI, false)
+  shape.absarc(-a + r, -b + r, r, Math.PI, 3 * half, false)
+  shape.closePath()
+  const g = new T.ShapeGeometry(shape, 5)
+  const uv = g.getAttribute('uv')
+  for (let j = 0; j < uv.count; j++)
+    uv.setXY(j, 0.5 + uv.getX(j) / w, 0.5 + uv.getY(j) / h)
+  mesh(body, g, p, x, y, z).rotation.y = yaw
+}
 const dest = texture(384, 96, (c, w, h) => {
   c.fillStyle = '#011427'
   c.fillRect(0, 0, w, h)
@@ -318,6 +369,23 @@ export function buildTrain() {
           box(body, dark, -1.417, 1.84 + k * 0.492, wz, 0.044, 0.071, w - 0.244)
           box(body, silver, -1.42, 1.84 + k * 0.543, wz, 0.036, 0.032, w - 0.19)
         }
+        // Curved, recessed corners in the rubber window seals.
+        for (const u of [-1, 1])
+          for (const v of [-1, 1]) {
+            const points = new T.Shape()
+            points.moveTo(0, 0)
+            points.lineTo(0.138 * u, 0)
+            points.quadraticCurveTo(0, 0, 0, 0.138 * v)
+            points.closePath()
+            mesh(
+              body,
+              new T.ShapeGeometry(points, 6),
+              dark,
+              -1.433,
+              1.84 - v * 0.469,
+              wz - u * (w * 0.5 - 0.135),
+            ).rotation.y = -half
+          }
         panel(body, tint, -1.41, 1.84, wz, w - 0.26, 0.938, -half)
         box(body, dark, 1.24, 1.794, wz, 0.04, 1.09, w - 0.14)
         panel(body, glass, 1.212, 1.794, wz, w - 0.22, 0.956, -half)
@@ -361,7 +429,7 @@ export function buildTrain() {
       }
     }
     panel(body, id, -1.405, 2.61, z + 6.6, 0.51, 0.23, -half)
-    panel(body, logo, -1.41, 0.69, z + 6.68, 0.47, 0.47, -half)
+    windowPanel(logo, -1.412, 0.69, z + 6.68, 0.47, 0.47, 0.234, -half)
     panel(body, dest, -1.406, 2.61, z, 1.27, 0.26, -half)
     for (const i of [-1, 1])
       rod(
@@ -372,38 +440,93 @@ export function buildTrain() {
         0.174,
       )
   }
-  box(body, cobalt, 0, 1.5, 0.01, 2.54, 2.92, 0.26)
-  panel(body, enamel, 0, 1.5, 0.147, 2.54, 2.92)
-  oval(body, cobalt, 0, 2.83, 0.02, 1.335, 0.32, 0.146)
+  windowPanel(0x12304b, 0, 1.533, 0.115, 2.74, 3.101, 0.278)
+  windowPanel(enamel, 0, 1.535, 0.149, 2.716, 3.065, 0.266)
+  windowPanel(0x061728, 0, 2.126, 0.168, 2.54, 1.689, 0.195)
+  windowPanel(0x495869, 0, 2.793, 0.18, 1.05, 0.306, 0.043)
+  windowPanel(0x030b15, 0, 2.793, 0.187, 1.028, 0.29, 0.041)
+  windowPanel(0x182533, 0, 0.154, 0.188, 2.58, 0.26, 0.092)
+  for (let j = -4; j <= 4; j++)
+    box(body, 0x486171, j * 0.227, 0.148, 0.192, 0.176, 0.032, 0.018)
   box(body, dark, 0, 0.02, 0.1, 2.57, 0.16, 0.32)
   box(body, 0x292e35, 0, -0.21, 0.26, 0.46, 0.22, 0.58)
   box(body, 0xefbb36, 0, -0.19, 0.56, 0.38, 0.059, 0.03)
   box(body, 0x041a40, 0, 1.38, 0.164, 0.73, 2.56, 0.04)
   box(body, cobalt, 0, 1.37, 0.19, 0.67, 2.49, 0.02)
-  box(body, dark, 0, 1.88, 0.215, 0.556, 1.058, 0.02)
-  panel(body, glass, 0, 1.88, 0.229, 0.481, 0.976)
+  windowPanel(0x081321, 0, 1.88, 0.219, 0.583, 1.146, 0.116)
+  windowPanel(0x798390, 0, 1.88, 0.222, 0.52, 1.085, 0.093)
+  windowPanel(windscreen, 0, 1.88, 0.229, 0.49, 1.055, 0.081)
+  for (const side of [-1, 1]) {
+    box(body, 0x3d93df, 0.347 * side, 1.43, 0.222, 0.013, 2.22, 0.016)
+    box(body, 0x12273a, 0.294 * side, 0.555, 0.228, 0.022, 0.354, 0.037)
+    box(body, 0x80909c, 0.294 * side, 0.573, 0.251, 0.013, 0.18, 0.014)
+    box(body, 0x0a2340, 1.234 * side, 0.751, 0.178, 0.024, 0.89, 0.017)
+    for (let j = 0; j < 7; j++) {
+      box(
+        body,
+        0x0d2941,
+        0.94 * side,
+        0.325 + 0.035 * j,
+        0.186,
+        0.451,
+        0.018,
+        0.018,
+      )
+      box(
+        body,
+        0x6384a4,
+        0.94 * side,
+        0.339 + 0.035 * j,
+        0.185,
+        0.452,
+        0.006,
+        0.017,
+      )
+    }
+    for (let j = 0; j < 3; j++) {
+      rod(
+        body,
+        0x364757,
+        [0.37 * side, 0.5 + j * 0.37, 0.199],
+        [0.37 * side, 0.594 + j * 0.37, 0.199],
+        0.023,
+      )
+      rod(
+        body,
+        silver,
+        [0.37 * side, 0.524 + j * 0.37, 0.199],
+        [0.37 * side, 0.573 + j * 0.37, 0.199],
+        0.024,
+      )
+    }
+  }
   panel(body, dest, 0, 2.79, 0.194, 0.88, 0.232)
   halo(train, 0, 2.79, 0.27, 1.28, 0.52, 0x40caff, 0.55)
   panel(body, id, -0.87, 1.273, 0.23, 0.359, 0.15)
   for (const k of [-1, 1]) {
     const x = 0.858 * k
     rod(body, cobalt, [k * 1.24, 0.17, 0.028], [k * 1.24, 2.84, 0.028], 0.138)
-    box(body, 0x05172b, x, 2.12, 0.173, 0.825, 1.44, 0.045)
-    panel(body, glass, x, 2.088, 0.204, 0.727, 1.186)
-    for (let j = 0; j < 4; j++)
-      box(
-        body,
-        0x657181,
-        x,
-        2.173 + j * 0.155,
-        0.208,
-        0.687,
-        0.015,
-        0.007,
-      ).rotation.z = k * 0.12
+    windowPanel(0x546674, x, 2.066, 0.183, 0.824, 1.324, 0.143)
+    windowPanel(0x030d15, x, 2.066, 0.193, 0.795, 1.294, 0.137)
+    windowPanel(windscreen, x, 2.066, 0.207, 0.736, 1.228, 0.117)
+    windowPanel(0x040d16, x, 2.789, 0.211, 0.514, 0.172, 0.081)
+    for (const dx of [-0.13, 0.13]) {
+      windowPanel(0x6f7880, x + dx, 2.775, 0.214, 0.159, 0.159, 0.079)
+      windowPanel(0x171f29, x + dx, 2.775, 0.22, 0.147, 0.147, 0.073)
+    }
     rod(body, dark, [x - 0.24, 1.565, 0.224], [x + 0.253, 2.28, 0.224], 0.017)
     rod(body, 0x0d141b, [x - 0.26, 1.8, 0.23], [x + 0.27, 2.35, 0.23], 0.022)
-    oval(body, 0x132238, x, 0.899, 0.18, 0.391, 0.252, 0.085)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3
+      rod(
+        body,
+        0x718393,
+        [x + Math.cos(a) * 0.345, 0.9 + Math.sin(a) * 0.196, 0.223],
+        [x + Math.cos(a) * 0.345, 0.9 + Math.sin(a) * 0.196, 0.254],
+        0.011,
+      )
+    }
+    oval(body, 0x132238, x, 0.899, 0.18, 0.398, 0.259, 0.085)
     oval(body, 0xd2dce4, x, 0.899, 0.202, 0.375, 0.227, 0.084)
     for (const j of [-1, 1]) {
       const lx = x - j * k * 0.151
@@ -419,8 +542,8 @@ export function buildTrain() {
         0.044,
       )
       if (j === 1) {
-        halo(train, lx, 0.9, 0.36, 2.96, 2.96, 0xffcf8f, 0.61)
-        halo(train, lx, 0.9, 0.36, 1.55, 1.55, 0xffedd1, 1)
+        halo(train, lx, 0.9, 0.36, 2.86, 2.86, 0xffcf8f, 0.42)
+        halo(train, lx, 0.9, 0.36, 1.23, 1.23, 0xffedd1, 0.89)
         halo(train, lx, 0.9, 0.36, 5.2, 0.19, 0xfef0d1, 0.77)
       }
       oval(
@@ -428,7 +551,7 @@ export function buildTrain() {
         j === 1 ? 0xff4c25 : dark,
         x + j * 0.134,
         2.775,
-        0.208,
+        0.234,
         0.067,
         0.058,
         0.023,
@@ -450,7 +573,7 @@ export function buildTrain() {
   body.parent!.traverse((m) => {
     if (
       m instanceof T.Mesh &&
-      [ribbed, brushed, tint, enamel].includes(m.material.map)
+      [ribbed, brushed, tint, enamel, windscreen].includes(m.material.map)
     ) {
       m.material.onBeforeCompile = (
         shader: T.WebGLProgramParametersWithUniforms,
@@ -471,7 +594,12 @@ export function buildTrain() {
         float fresnel=pow(1.-abs(eye.x),3.);
         float bands=.5+.5*cos((carPos.z-eye.z*3.7)*5.546);
         float shine=pow(bands,5.)*(.5+.5*sin(7.*eye.y));
-        diffuseColor.rgb=diffuseColor.rgb*(.74+.29*bands)+vec3(.50,.78,1.)*(.22*fresnel+.13*shine);
+        diffuseColor.rgb=diffuseColor.rgb*(.74+.29*bands)+vec3(.50,.78,1.)*(.136*fresnel+.135*shine);
+        float roof=sin(eye.y*9.+carPos.y*2.1+eye.x*1.74);
+        float glint=smoothstep(.87,1.,roof)*(.02+.14*bands);
+        diffuseColor.rgb+=vec3(.69,.91,1.)*glint;
+        diffuseColor.rgb*=.73+.27*smoothstep(-28.,-21.,carPos.z);
+
         `,
           )
       }

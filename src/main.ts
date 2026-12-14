@@ -1,3 +1,6 @@
+import { stationSound } from './ambience'
+import { setBounce } from './props'
+import { capture } from './reflection'
 import { cinema } from './cinema'
 import { environmentTick } from './station'
 import { updateReflections } from './finish'
@@ -23,6 +26,7 @@ const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(64, 1, 0.04, 165),
   view = new T.PerspectiveCamera(62, 1, 0.01, 3)
 render.autoClear = false
+render.info.autoReset = false
 const pass = cinema(render, scene)
 scene.background = new T.Color(0x071625)
 scene.fog = new T.FogExp2(0x365575, 0.029)
@@ -83,8 +87,10 @@ window.onresize = resize
 let sound = localStorage.getItem('sound') !== 'off',
   ac: AudioContext | undefined
 el('audio').classList.toggle('off', !sound)
+let ambience: ReturnType<typeof stationSound> | undefined
 function initAudio() {
   ac ??= new AudioContext()
+  ambience ??= stationSound(ac)
   void ac.resume()
 }
 function fx(
@@ -131,6 +137,7 @@ function fx(
 el('audio').onclick = () => {
   initAudio()
   sound = !sound
+  if (!sound) ambience?.(false, 0, 0, 0)
   localStorage.setItem('sound', sound ? 'on' : 'off')
   el('audio').classList.toggle('off', !sound)
   fx(580, 780, 0.21, 0.16)
@@ -339,6 +346,7 @@ function release() {
 function change(state: State) {
   const before = mode
   mode = state
+  if (state !== 'play') ambience?.(false, 0, 0, 0)
   release()
   dialog('')
   resize()
@@ -821,12 +829,20 @@ function play(dt: number) {
   guns.forEach(({ g }, i) => {
     g.visible = i === weapon
     g.position.set(
-      (0.242 + 0.009 * Math.sin(move / 2)) * waist,
-      -0.136 * waist - 0.24 * dip + 0.012 * kick,
+      (0.242 + 0.009 * Math.sin(move / 2) + 0.0017 * Math.sin(1.98 * time)) *
+        waist,
+      (-0.136 + 0.0035 * Math.sin(move) + 0.002 * Math.cos(time * 2)) * waist -
+        0.24 * dip +
+        0.012 * kick,
       -0.371 + 0.034 * aim + 0.026 * kick,
     )
-    g.rotation.set(0.052 * kick, 0.142 * waist, 0.6 * dip)
+    g.rotation.set(
+      0.052 * kick + 0.075 * dip,
+      0.142 * waist + 0.34 * dip,
+      0.65 * dip + 0.008 * waist * Math.sin(move / 2),
+    )
   })
+  setBounce(player.x, player.z, kick)
   flash.visible = kick > 0.62
   flash.position
     .copy(guns[weapon].g.position)
@@ -879,6 +895,7 @@ let last = 0,
 function tick(now: number) {
   requestAnimationFrame(tick)
   const ms = now - last
+  render.info.reset()
   last = now
   if (mode === 'pause' || mode === 'end') {
     if (!redraw) return
@@ -896,17 +913,29 @@ function tick(now: number) {
     cam.fov = 58
     cam.updateProjectionMatrix()
     extras.forEach((g, i) => animate(g, time * 1.5 + i * 2))
-  } else play(dt)
+  } else {
+    const lastCab = train.position.z
+    play(dt)
+    if (mode === 'play' && sound)
+      ambience?.(
+        true,
+        player.z,
+        train.position.z,
+        Math.min(
+          32,
+          Math.abs(train.position.z - lastCab) / Math.max(dt, 0.001),
+        ),
+      )
+  }
   gates.draw()
   updatePieces()
   environmentTick(time, phase, round)
   updateReflections(train.position.z, time)
   updateCrowd(cam)
+  capture(render, scene, cam, time, canvas.height > 600 && scale >= 0.88)
   pass.begin(time, input('smooth').checked)
   render.render(scene, cam)
   if (mode === 'play') {
-    const calls = render.info.render.calls,
-      triangles = render.info.render.triangles
     render.clearDepth()
     render.render(hands, view)
     samples.push(ms)
@@ -922,9 +951,9 @@ function tick(now: number) {
         ' ms · P95 ' +
         Math.round(sorted[Math.floor(0.95 * sorted.length)]) +
         ' ms · ' +
-        (calls + render.info.render.calls + 1) +
+        (render.info.render.calls + pass.compositeCalls()) +
         ' calls · ' +
-        Math.round(triangles / 1000) +
+        Math.round(render.info.render.triangles / 1000) +
         'k tris · ' +
         canvas.height +
         'p'

@@ -10,17 +10,43 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
   })
   frame.texture.colorSpace = T.SRGBColorSpace
   const pixel = new T.Vector2()
+  // Threshold at reduced resolution, spread bright lamps over nearby pixels.
+  const glow = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const veil = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const filter = new T.ShaderMaterial({
+    uniforms: {
+      source: { value: frame.texture },
+      stride: { value: new T.Vector2() },
+      extract: { value: true },
+    },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader:
+      'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D source;uniform vec2 stride;uniform bool extract;varying vec2 p;
+    vec3 tap(float x){
+      vec3 c=texture2D(source,p+stride*x).rgb;
+      return extract?c*smoothstep(.57,.99,max(c.r,max(c.g,c.b))):c;
+    }
+    void main(){
+      vec3 c=.23*tap(0.)+.22*(tap(-1.25)+tap(1.25))+.12*(tap(-3.)+tap(3.))+.045*(tap(-5.)+tap(5.));
+      gl_FragColor=vec4(c,1.);
+    }`,
+  })
+  const blur = new FullScreenQuad(filter)
   const shader = new T.ShaderMaterial({
     depthWrite: false,
     depthTest: false,
     uniforms: {
       image: { value: frame.texture },
+      bloom: { value: veil.texture },
+      optical: { value: false },
       pixel: { value: pixel },
       aa: { value: true },
     },
     vertexShader: `varying vec2 coord;
   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `varying vec2 coord;uniform sampler2D image;uniform vec2 pixel;uniform bool aa;
+    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom;uniform bool optical;uniform vec2 pixel;uniform bool aa;
    float luma(vec3 rgb){return dot(rgb,vec3(.299,.587,.114));}
    vec3 readColor(vec2 uv){return sqrt(max(texture2D(image,uv).rgb,vec3(0.)));}
    void main(){
@@ -37,7 +63,8 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       c=mix(c,(luma(wideTap)<lo||luma(wideTap)>hi)?nearTap:wideTap,.88);
     }
     vec3 glow=max(vec3(0.),(nw+ne+sw+se)*.25-.74);
-    c=c*1.105-.027+glow*.2;
+    c=c*1.081-.023+glow*.14;
+    if(optical)c+=texture2D(bloom,coord).rgb*(1.-c)*.42;
     float light=smoothstep(.09,.87,luma(c));
     c+=mix(vec3(-.008,.009,.029),vec3(.036,.027,.009),light);
     c=mix(vec3(luma(c)),c,1.10);
@@ -75,12 +102,33 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       )
       const { width, height } = renderer.domElement
       frame.setSize(width, height)
+      shader.uniforms.optical.value = height > 600
+      if (height > 600) {
+        glow.setSize(Math.ceil(width / 5), Math.ceil(height / 5))
+        veil.setSize(glow.width, glow.height)
+      }
       pixel.set(1 / width, 1 / height)
       shader.uniforms.aa.value = aa
       renderer.setRenderTarget(frame)
       renderer.clear()
     },
+    compositeCalls() {
+      return shader.uniforms.optical.value ? 3 : 1
+    },
     finish() {
+      if (shader.uniforms.optical.value) {
+        const u = filter.uniforms
+        u.source.value = frame.texture
+        u.stride.value.set(1 / glow.width, 0)
+        u.extract.value = true
+        renderer.setRenderTarget(glow)
+        blur.render(renderer)
+        u.source.value = glow.texture
+        u.stride.value.set(0, 1 / glow.height)
+        u.extract.value = false
+        renderer.setRenderTarget(veil)
+        blur.render(renderer)
+      }
       renderer.setRenderTarget(null)
       renderer.clear()
       quad.render(renderer)

@@ -51,6 +51,8 @@ test('offline cache includes all character and environment textures', () => {
     'surfaces',
     'canopy',
     'posters',
+    'mosaic',
+    'radiance',
   ]) {
     const file = sw.match(
       new RegExp('assets/' + key + '-[a-zA-Z0-9_-]+\\.webp'),

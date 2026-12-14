@@ -1,3 +1,4 @@
+import { finishProp } from './props'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {
@@ -8,7 +9,6 @@ import {
   halo,
   panel,
   label,
-  bake,
   mesh,
   dark,
   white,
@@ -152,7 +152,7 @@ export function emitter(slot: number) {
   }
   const dot = oval(g, 0xff2612, 0, 0, -0.19, 0.003, 0.003, 0.002)
   const glow = halo(g, 0, 0, -0.175, 0.027, 0.027, 0xff2000)
-  bake(g)
+  finishProp(g)
   return { g, dot, glow }
 }
 
