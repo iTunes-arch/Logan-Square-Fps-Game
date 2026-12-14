@@ -1,0 +1,45 @@
+{
+ "query": "?station=california",
+ "size": [
+  1366,
+  768
+ ],
+ "steps": [
+  {
+   "name": "title",
+   "code": "input('quality').value='768';input('adaptive').checked=false;resize()",
+   "frames": 3
+  },
+  {
+   "name": "start",
+   "code": "document.querySelector('#start').click();reset();",
+   "frames": 3
+  },
+  {
+   "name": "platform",
+   "code": "player.set(-5.5,6.6,30);yaw=0;pitch=-0.05",
+   "frames": 2
+  },
+  {
+   "name": "stairtop",
+   "code": "player.set(-6.6,6.6,1.5);yaw=Math.PI/2-0.5;pitch=-0.3",
+   "frames": 2
+  },
+  {
+   "name": "under",
+   "code": "player.set(-8.0,0,-20);yaw=Math.PI+0.6;pitch=0.05",
+   "frames": 2
+  },
+  {
+   "name": "gates",
+   "code": "player.set(12.4,0,10.0);yaw=Math.PI;pitch=-0.05",
+   "frames": 2
+  },
+  {
+   "name": "wave",
+   "code": "player.set(-5.6,6.6,-4);yaw=Math.PI-0.25;pitch=-0.05;for(let i=0;i<150;i++)play(.05)",
+   "frames": 2,
+   "log": "({hp, round, kills, alive: pool.filter(e=>e.g.visible).map(e=>[+e.g.position.x.toFixed(1),+e.g.position.y.toFixed(1),+e.g.position.z.toFixed(1)])})"
+  }
+ ]
+}
