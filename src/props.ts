@@ -43,28 +43,23 @@ export const arsenal = [
 ]
 const light = { value: new T.Vector3(1, 1, 1) },
   sky = { value: new T.Vector3(0, 1, 0.3) }
+// base is the station light at the player, before the muzzle flash.
 export function setBounce(
-  x: number,
-  z: number,
+  base: T.Vector3,
   flash: number,
   yaw: number,
   aim: number,
+  tx = 0,
+  tz = 0,
 ) {
   paint.uniforms.focus.value = aim
-  const pool = 0.5 + 0.5 * Math.cos((z + 3.4) * 0.924)
-  const day = T.MathUtils.smoothstep(z, 9, 19)
-  const level = 0.72 + 0.54 * pool + 0.46 * day
   light.value.set(
-    level + flash * 0.98,
-    level + 0.09 + flash * 0.57,
-    level + 0.18 + flash * 0.19,
+    base.x + flash * 0.98,
+    base.y + flash * 0.57,
+    base.z + flash * 0.19,
   )
   sky.value
-    .set(
-      0.56 * Math.sin(yaw + 0.6) - 0.08 * x,
-      1,
-      0.54 * Math.cos(yaw) - 0.27 * Math.sin(z),
-    )
+    .set(0.56 * Math.sin(yaw + 0.6) + tx, 1, 0.54 * Math.cos(yaw) + tz)
     .normalize()
 }
 const paint = new T.ShaderMaterial({

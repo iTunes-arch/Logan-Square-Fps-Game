@@ -1,19 +1,14 @@
-import { visibility } from './visibility'
-import { pack, updateKit, prepareFinish } from './depot'
+import { pack, updateKit } from './depot'
 import { stationSound } from './ambience'
 import { setBounce, modelsReady, guns, arsenal } from './props'
-import { capture } from './reflection'
-import { cinema } from './cinema'
-import { environmentTick } from './station'
-import { updateReflections } from './finish'
-import { makeGates, gateZ, laneX } from './gates'
-import { portraits } from './people'
+import { makeGates } from './gates'
+import { portraits, terrain } from './people'
 import './style.css'
 import * as T from 'three'
 import { halo, rnd } from './art'
-import { station, props, surface, walls } from './station'
-import { buildTrain, train, stops, openDoors } from './train'
-import { person, animate, crowd, idle, lightCrowd } from './actors'
+import { buildTrain, train, openDoors } from './train'
+import { person, animate, crowd, idle } from './actors'
+import { chosenStation, type Station } from './level'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -28,16 +23,28 @@ const scene = new T.Scene(),
   view = new T.PerspectiveCamera(62, 1, 0.01, 3)
 render.autoClear = false
 render.info.autoReset = false
-const pass = cinema(render, scene)
-scene.background = new T.Color(0x071625)
-scene.fog = new T.FogExp2(0x4e525a, 0.0207)
 cam.rotation.order = 'YXZ'
-lightCrowd(scene)
-station(scene)
-const gates = makeGates(scene, () => {
-  fx(920, 720, 0.095, 0.044)
-  fx(380, 130, 0.13, 0.13, true, 0.14)
-})
+// Each station builds its own scene and render pipeline. Only the chosen
+// one is downloaded and constructed.
+const stationId = chosenStation()
+const level: Station = (
+  stationId === 'california'
+    ? await import('./stations/california')
+    : await import('./stations/logan')
+).create(scene, render)
+const pass = level.pipeline
+const { walls, props, gate } = level
+const gateZ = gate.z
+terrain.slope = level.slope
+const gates = makeGates(
+  scene,
+  () => {
+    fx(920, 720, 0.095, 0.044)
+    fx(380, 130, 0.13, 0.13, true, 0.14)
+  },
+  gate,
+)
+const laneX = gates.laneX
 const walker = { gate: -1 }
 let vy = 0,
   onFloor = true,
@@ -45,7 +52,8 @@ let vy = 0,
 buildTrain()
 pack()
 scene.add(train)
-const clipBatches = visibility(scene)
+train.position.set(level.train.x, level.train.y, level.train.title)
+level.attach({ train, gates })
 hands.add(...guns.map((b) => b.g))
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -191,24 +199,19 @@ function dialog(id: string) {
 el('settings').onclick = () => dialog('options')
 el('help').onclick = () => dialog('keys')
 el('close').onclick = () => dialog('')
-const survivors = [-1, 0, 1].map((i) => {
-  const g = person(i + 5)
+const survivors = level.survivors.map(([x, y, z], i) => {
+  const g = person(i + 4)
   if (import.meta.env.DEV && g.userData.enemy)
     throw new Error('Invalid survivor model')
   scene.add(g)
-  g.position.set(i * 1.85, 4, 17.93 + Math.abs(i) * 0.29)
+  g.position.set(x, y, z)
   g.rotation.y = Math.PI
   return { g, hp: 100, fear: 0 }
 })
-const extras = [
-  [1.29, -3.36],
-  [2.21, -7.5],
-  [-0.23, -9.4],
-  [0.53, -14],
-].map(([x, z], i) => {
+const extras = level.extras.map(([x, y, z], i) => {
   const g = person(i)
   scene.add(g)
-  g.position.set(x, 0, z)
+  g.position.set(x, y, z)
   g.rotation.y = -0.025
   return g
 })
@@ -281,6 +284,9 @@ function burst(p: T.Vector3, n: number, color: number) {
 }
 const keys = new Set<string>(),
   player = v(),
+  waypoint = v(),
+  handBase = v(),
+  handTilt = new T.Vector2(),
   ray = new T.Ray(),
   point = v()
 let lastFoot = 0
@@ -316,7 +322,7 @@ function arrival() {
   round++
   phase = 'inbound'
   timer = 0
-  train.position.z = -75
+  train.position.z = level.train.stop - level.train.approach
   openDoors(0)
   banner('TRAIN INBOUND   /   WAVE ' + round, 3)
   if (mode !== 'play') return
@@ -349,8 +355,7 @@ function spawn() {
     e.spawn = Math.floor(i / 4) * 1.28 + (i % 4) * 0.18 + 0.46
     e.g.scale.y = 0.93 + rnd() * 0.13
     e.g.children[5].visible = e.g.children[6].visible = true
-    e.g.rotation.set(0, -Math.PI / 2, 0)
-    e.g.position.set(4.83, 0, train.position.z + stops[i % 4])
+    e.g.rotation.set(0, level.spawn(i, train.position.z, e.g.position), 0)
     e.speed = 1.32 + Math.min(round * 0.14, 1.74) + rnd() * 0.47
   })
 }
@@ -366,9 +371,9 @@ function reset() {
   switchTime = 0
   shot = kick = reload = aim = damage = hit = move = 0
   ammo.splice(0, caps.length, ...caps)
-  player.set(0, 1.35, 2.7)
-  yaw = -0.15
-  pitch = -0.18
+  player.fromArray(level.start.at)
+  yaw = level.start.yaw
+  pitch = level.start.pitch
   for (const e of pool) {
     e.g.visible = false
     e.fall = e.hp = 0
@@ -423,21 +428,22 @@ function change(state: State) {
     paused = state === 'pause'
   if (title) {
     reset()
-    train.position.z = -6.16
+    train.position.z = level.train.title
     openDoors(0)
     survivors.forEach((s) => (s.g.visible = true))
   }
+  el('edition').textContent = level.footer
   el('tag').textContent = title
-    ? 'ZOMBIE SURVIVAL'
+    ? level.tagline
     : 'WAVE ' + round + '   /   ' + kills + ' ELIMINATED'
   el('title').innerHTML = title
-    ? 'LOGAN<br>SQUARE'
+    ? level.title
     : paused
       ? 'PAUSED'
       : 'SHIFT<br>OVER'
   el('desc').innerHTML =
     title || paused
-      ? 'Hold the stairs. Protect the survivors<br>behind the turnstiles.'
+      ? level.objective
       : hp <= 0
         ? 'You were overrun.'
         : 'The survivors were lost.'
@@ -523,8 +529,11 @@ window.onkeyup = (e) => keys.delete(e.code)
 // Solid footprint for the stair boundaries, gate pedestals and props.
 // A jump can clear a low bin. Descending onto it leaves a stable landing.
 function footprint(x: number, z: number) {
-  let height = surface(z)
+  const y = player.y
+  let height = level.floor(x, z, y)
   function check(b: T.Box3) {
+    // Ignore structure overhead or on a lower level.
+    if (b.min.y > y + 1.6 || b.max.y < y - 0.6) return
     if (
       x > b.min.x - 0.218 &&
       x < b.max.x + 0.218 &&
@@ -538,12 +547,10 @@ function footprint(x: number, z: number) {
   return height
 }
 function blocked(x: number, z: number) {
-  if (z < -36 || z > 21 || Math.abs(x) > (z >= 8 ? 6.2 : z > 0 ? 1.86 : 3.15))
-    return true
-
+  if (level.outside(x, z, player.y)) return true
   const h = footprint(x, z)
   return (
-    h > Math.max(player.y + 0.02, surface(z) + 0.001) ||
+    h > Math.max(player.y + 0.02, level.floor(x, z, player.y) + 0.001) ||
     !gates.pass(player, v(x, player.y, z), walker)
   )
 }
@@ -565,16 +572,7 @@ function walk(dt: number) {
   if (!onFloor) {
     player.y += vy * dt - 10 * dt * dt
     vy -= 20 * dt
-    const nearSign =
-      Math.abs(player.x) < 2.08 &&
-      (Math.abs(player.z + 12) < 0.25 || Math.abs(player.z + 23) < 0.25)
-    const roof = nearSign
-      ? 1.21
-      : player.z < 0
-        ? 3.78
-        : player.z < 6
-          ? 5.12
-          : 5.31
+    const roof = level.ceiling(player.x, player.z, player.y)
     if (player.y > roof) {
       player.y = roof
       vy = Math.min(0, vy)
@@ -595,12 +593,18 @@ function walk(dt: number) {
     lastFoot = Math.floor(move / Math.PI)
     fx(310, 90, 0.17, 0.21, true)
     fx(920 + Math.random() * 240, 240, 0.117, 0.093, true, 0.023)
-    if (player.z > 0 && player.z < 8) fx(127, 74, 0.24, 0.056, false, 0.032)
+    if (level.slope(player.x, player.z, player.y))
+      fx(127, 74, 0.24, 0.056, false, 0.032)
   }
   cam.position.copy(player)
   cam.position.y += 1.59 + Math.sin(move) * 0.03 - landing
-  if (Math.abs(player.x) < 2.25 && Math.abs(player.z - gateZ) < 1.1) {
-    const clear = 5.9 + Math.max(0, Math.abs(player.z - gateZ) - 0.58) * 1.8
+  if (
+    Math.abs(player.x - gate.x) < 2.25 &&
+    Math.abs(player.z - gateZ) < 1.1 &&
+    Math.abs(player.y - gate.y) < 1
+  ) {
+    const clear =
+      gate.y + 1.9 + Math.max(0, Math.abs(player.z - gateZ) - 0.58) * 1.8
     cam.position.y = Math.min(cam.position.y, clear)
   }
   cam.rotation.set(pitch + kick * 0.011, yaw, 0, 'YXZ')
@@ -662,7 +666,7 @@ function shoot() {
     }
   for (let d = 0.15; d < distance; d += 0.16) {
     ray.at(d, point)
-    if (point.y < surface(point.z) - 0.08) {
+    if (point.y < level.floor(point.x, point.z, point.y + 0.5) - 0.08) {
       enemy = prop = undefined
       distance = d
       break
@@ -694,11 +698,13 @@ function shoot() {
 function updateWave(dt: number) {
   timer += dt
   if (phase === 'inbound') {
-    train.position.z = -4.3 - 70.7 * Math.max(0, 1 - timer / 4.7) ** 2
+    train.position.z =
+      level.train.stop -
+      level.train.approach * Math.max(0, 1 - timer / 4.7) ** 2
     if (timer >= 4.7) spawn()
   } else if (phase === 'clear') {
     openDoors(Math.max(0, 1 - timer * 1.5))
-    train.position.z = -4.3 + 5 * Math.max(0, timer - 0.78) ** 2
+    train.position.z = level.train.stop + 5 * Math.max(0, timer - 0.78) ** 2
     if (timer > 5) arrival()
   } else {
     openDoors(Math.min(1, timer * 1.56))
@@ -739,23 +745,12 @@ function updateWave(dt: number) {
         return
       }
       const close =
-        p.distanceTo(player) < 1.23 && (player.z - gateZ) * (p.z - gateZ) >= 0
+        p.distanceTo(player) < 1.23 &&
+        Math.abs(player.y - p.y) < 1.4 &&
+        (player.z - gateZ) * (p.z - gateZ) >= 0
       const goal = close ? player : survivor.g.position
       const passage = laneX(e.passage)
-      const dest =
-        p.x > 3.15 && p.z < 0
-          ? v(2.9, 0, p.z)
-          : close
-            ? player
-            : p.z < -3
-              ? v(e.lane, 0, p.z + 0.42)
-              : p.z < 8.25
-                ? v(e.lane, 0, 8.5)
-                : p.z < 13.7
-                  ? v(passage, 0, 13.9)
-                  : p.z < 16.65
-                    ? v(passage, 0, 16.92)
-                    : goal
+      const dest = level.steer(p, e, passage, close, goal, waypoint)
       const delta = dest.clone().sub(p)
       delta.y = 0
       const facing = Math.atan2(delta.x, delta.z) - e.g.rotation.y
@@ -775,11 +770,16 @@ function updateWave(dt: number) {
           if (gap < 0.54 && gap > 0.001)
             step.x += (offset.x / gap) * (0.54 - gap) * dt * 5
         }
-        if (p.z > 13.55 && p.z < 16.65 && !close) {
+        if (
+          p.z > gateZ - 2 &&
+          p.z < gateZ + 1.1 &&
+          Math.abs(p.y - gate.y) < 0.5 &&
+          !close
+        ) {
           step.x = T.MathUtils.clamp(passage - p.x, -dt * 2.5, dt * 2.5)
         }
         const next = p.clone().add(step)
-        next.y = surface(next.z) + 0.68
+        next.y = level.floor(next.x, next.z, p.y) + 0.68
         const cover = props.find(
           (obj) => obj.hp > 0 && obj.hit.distanceToPoint(next) < 0.19,
         )
@@ -794,7 +794,7 @@ function updateWave(dt: number) {
           if (!walls.some((b) => b.distanceToPoint(next) < 0.19)) p.add(step)
           else p.x += step.x
         }
-        p.y = surface(p.z)
+        p.y = level.floor(p.x, p.z, p.y)
       } else if (attacking && e.cool <= 0) {
         e.cool = 0.89
         fx(270, 55, 0.34, 0.51, true)
@@ -820,7 +820,7 @@ function updateWave(dt: number) {
         dt,
       )
       e.phase +=
-        travel * (p.z > 0 && p.z < 8 ? 5.64 : 4.67) +
+        travel * (level.slope(p.x, p.z, p.y) ? 5.64 : 4.67) +
         (1 - e.g.userData.stride) * dt * 2.19
       animate(
         e.g,
@@ -935,7 +935,8 @@ function play(dt: number) {
         0.008 * waist * Math.sin(move / 2),
     )
   })
-  setBounce(player.x, player.z, kick, yaw, aim)
+  level.handLight(player.x, player.y, player.z, handBase, handTilt)
+  setBounce(handBase, kick, yaw, aim, handTilt.x, handTilt.y)
   flash.visible = kick > 0.62
   flash.position
     .copy(guns[weapon].g.position)
@@ -950,7 +951,9 @@ function play(dt: number) {
     if (b.life > 0) {
       b.m.position.addScaledVector(b.vel, dt)
       b.vel.y -= 11 * dt
-      const base = surface(b.m.position.z) + 0.022
+      const base =
+        level.floor(b.m.position.x, b.m.position.z, b.m.position.y + 0.3) +
+        0.022
       if (b.m.position.y < base && b.vel.y < 0) {
         b.m.position.y = base
         b.vel.y *= -0.29
@@ -1030,9 +1033,7 @@ function tick(now: number) {
   const dt = benchmark ? 1 / 60 : Math.min(ms * 0.001, 0.06)
   time += dt
   if (mode === 'title') {
-    cam.position.set(1.04, 1.27, 0.47)
-    cam.rotation.set(0.073, -0.119 + Math.sin(time * 0.24) * 0.012, 0, 'YXZ')
-    cam.fov = 58
+    level.titleCamera(cam, time)
     cam.updateProjectionMatrix()
     extras.forEach((g, i) => animate(g, time * 1.5 + i * 2))
   } else {
@@ -1051,17 +1052,17 @@ function tick(now: number) {
   }
   gates.draw()
   updatePieces()
-  environmentTick(time, phase, round)
-  updateReflections(train.position.z, time)
-  clipBatches(cam, canvas.height)
-  capture(
-    render,
-    scene,
-    cam,
+  level.frame({
     time,
-    canvas.height > 600 && scale >= 0.88,
+    phase,
+    round,
+    cam,
+    height: canvas.height,
+    trainZ: train.position.z,
+    scale,
+    playing: mode === 'play',
     prepareMirror,
-  )
+  })
   updateCrowd(cam)
   updateKit(cam, canvas.height, time)
   pass.begin(time, input('smooth').checked)
@@ -1149,12 +1150,12 @@ function ready() {
     change('play')
     time = 0
     for (let i = 0; i < 115; i++) play(0.05)
-    player.set(0, 1.55, 3.1)
-    yaw = 0
-    pitch = -0.155
+    player.fromArray(level.benchmark.at)
+    yaw = level.benchmark.yaw
+    pitch = level.benchmark.pitch
   }
   requestAnimationFrame(tick)
 }
-Promise.all([portraits, modelsReady, prepareFinish(render)])
+Promise.all([portraits, modelsReady, level.ready])
   .catch((err) => console.error(err))
   .then(ready)

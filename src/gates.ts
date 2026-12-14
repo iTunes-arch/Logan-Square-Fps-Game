@@ -2,14 +2,20 @@ import { finishMaterial } from './metal'
 import * as T from 'three'
 import { G, bake, rod, dark, silver } from './art'
 
-export const gateZ = 15.55
-export const laneX = (i: number) => (i - 2.5) * 1.41
 const travel = (2 * Math.PI) / 3
-export function makeGates(scene: T.Scene, chime: () => void) {
+// Six rotating arms on one line. The origin is the centre of the line at
+// floor level; actors cross it travelling in +z.
+export function makeGates(
+  scene: T.Scene,
+  chime: () => void,
+  origin: { x: number; y: number; z: number },
+) {
+  const gateZ = origin.z
+  const laneX = (i: number) => origin.x + (i - 2.5) * 1.41
   const lanes = Array.from({ length: 6 }, (_, i) => {
     const axis = G(),
       wheel = G()
-    axis.position.set(laneX(i) - 0.44, 4.8, gateZ)
+    axis.position.set(laneX(i) - 0.44, origin.y + 0.8, gateZ)
     axis.rotation.z = -0.715
     axis.add(wheel)
 
@@ -47,7 +53,7 @@ export function makeGates(scene: T.Scene, chime: () => void) {
         i * 2 + j,
         new T.Matrix4().makeTranslation(
           laneX(i) - 0.705,
-          4.88,
+          origin.y + 0.88,
           gateZ + (j ? 1 : -1) * 0.804,
         ),
       )
@@ -96,8 +102,8 @@ export function makeGates(scene: T.Scene, chime: () => void) {
       tag.gate = -1
       return true
     }
-    if (actor.y > 4.94) return true
-    const i = Math.round(next.x / 1.41 + 2.5),
+    if (actor.y > origin.y + 0.94) return true
+    const i = Math.round((next.x - origin.x) / 1.41 + 2.5),
       l = lanes[i]
     if (!l || Math.abs(next.x - laneX(i)) > 0.31) return false
     if (tag.gate === i) return true
@@ -112,5 +118,5 @@ export function makeGates(scene: T.Scene, chime: () => void) {
     tag.gate = i
     return true
   }
-  return { tick, pass, reset, lanes, draw }
+  return { tick, pass, reset, lanes, draw, laneX, arms: [arms, indicators] }
 }

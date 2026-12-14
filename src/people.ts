@@ -57,14 +57,23 @@ portraits.then(() => {
   ctx.fillRect(2005, 1920, 43, 128)
   atlas.needsUpdate = true
 })
-const cloth = new T.MeshLambertMaterial({
+// Stations replace these: slope is the rise per metre in +z under a point,
+// offset slides the blob shadow away from the dominant light.
+export const terrain: {
+  slope: (x: number, z: number, y: number) => number
+  offset: (x: number, z: number) => number
+} = {
+  slope: (_x, z) => (z > 0 && z < 8 ? 0.5 : 0),
+  offset: (_x, z) => (z > 10 ? -0.43 : 0.34 * Math.sin((z + 2) * 1.256)),
+}
+export const cloth = new T.MeshLambertMaterial({
   map: atlas,
   vertexColors: true,
   side: T.DoubleSide,
 })
 // Overhead light pools change the character tint and rim as each walks
 // through the coffered bays. No screen-space pass or real-time shadow map.
-cloth.onBeforeCompile = (shader) => {
+export function expressive(shader: { vertexShader: string }) {
   // Each visible face has an independent jaw, brow and eye squeeze.
   shader.vertexShader =
     'attribute vec4 expression;\n' +
@@ -84,6 +93,9 @@ cloth.onBeforeCompile = (shader) => {
  }
  `,
     )
+}
+cloth.onBeforeCompile = (shader) => {
+  expressive(shader)
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <opaque_fragment>',
     `
@@ -184,11 +196,12 @@ export function person(i: number) {
 
 function groundShade(g: T.Group) {
   const cast = g.children[6]
-  const z = g.position.z
+  const { x, y, z } = g.position
   cast.rotation.y = -g.rotation.y
-  const stairs = z > 0 && z < 8
-  cast.rotation.x = -half - (stairs ? 0.464 : 0)
-  const offset = z > 10 ? -0.43 : 0.34 * Math.sin((z + 2) * 1.256)
+  const rise = terrain.slope(x, z, y)
+  const stairs = rise !== 0
+  cast.rotation.x = -half - Math.atan(rise)
+  const offset = terrain.offset(x, z)
   cast.scale.y = 1.21 + Math.abs(offset) * 2
   cast.position.set(
     -Math.sin(g.rotation.y) * offset,
@@ -201,9 +214,10 @@ export function animate(g: T.Group, phase: number, strike = 0) {
   const [torso, l, a, r, b, shadow] = g.children,
     skull = torso.children[1]
   groundShade(g)
+  const rise = terrain.slope(g.position.x, g.position.z, g.position.y)
   shadow.rotation.y = -g.rotation.y
-  shadow.rotation.x = -half - (g.position.z > 0 && g.position.z < 8 ? 0.464 : 0)
-  shadow.position.y = g.position.z > 0 && g.position.z < 8 ? 0.118 : 0.032
+  shadow.rotation.x = -half - Math.atan(rise)
+  shadow.position.y = rise ? 0.118 : 0.032
   g.userData.jaw = 0.31 * Math.sin(phase * 1.56) + strike * 0.95
   g.userData.brow = -0.8 + 0.34 * Math.sin(phase * 0.71)
   g.userData.squeeze = 0.24 * Math.max(0, Math.cos(phase))
@@ -228,7 +242,7 @@ export function animate(g: T.Group, phase: number, strike = 0) {
   // Two-link inverse kinematics with a grounded stance phase. Feet advance
   // on alternate half cycles, flexing the knee on the uphill swing.
   const stride = g.userData.stride ?? 1
-  const climb = g.position.z > -0.05 && g.position.z < 7.96
+  const climb = rise !== 0
   const sink = (climb ? 0.112 : 0.054) + strike * 0.054
   const hip =
     0.884 - sink - 0.021 * Math.cos(2 * phase) * stride - 0.022 * limp * step
@@ -241,7 +255,7 @@ export function animate(g: T.Group, phase: number, strike = 0) {
     const lift = (climb ? 0.165 : 0.091) * swing * swing * stride
     const target = Math.min(
       0.878,
-      Math.max(0.4, hip - lift - (climb ? 0.49 * forward : 0)),
+      Math.max(0.4, hip - lift - 0.98 * rise * forward),
     )
     const dist = Math.min(0.884, Math.hypot(target, forward))
     const thigh = 0.405,
