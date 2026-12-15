@@ -86,6 +86,11 @@ const nav = (() => {
 const hunt = nav.field(),
   flank = nav.field()
 const walker = { gate: -1 }
+const scratchFlank = new T.Vector3(),
+  scratchRoute = new T.Vector3()
+let flankIn = 0
+// How many may hunt the player at once (more further down the line).
+const huntCap = () => 4 + leg()
 let vy = 0,
   onFloor = true,
   landing = 0
@@ -297,6 +302,17 @@ const pool = Array.from({ length: 20 }, (_, i) => {
     fall: 0,
     // 0 walker, 1 runner (fast, fragile), 2 brute (big, slow, tough).
     kind: 0,
+    // Seconds left hunting the player instead of the survivors.
+    alert: 0,
+    // 1 = flanker: circles round behind the player instead of head-on.
+    role: 0,
+    // 1 = answers gunfire (about half of the walkers).
+    temper: 0,
+    // Lunge in progress, and the wait before the next one.
+    lunge: 0,
+    leap: 0,
+    // Legs shot out: drags itself along the floor.
+    crawl: 0,
   }
 })
 const updateCrowd = crowd(scene, [
@@ -484,6 +500,11 @@ function spawn() {
     e.g.userData.stride = 1
     e.cool = 0.7
     e.hurt = 0
+    e.alert = 0
+    e.lunge = 0
+    e.leap = 1 + rnd() * 2
+    e.crawl = 0
+    e.temper = i % 2
     e.spawn = Math.floor(i / 4) * gap + (i % 4) * 0.18 + 0.46
     // The final wave's second half holds back and comes as a second surge.
     if (last && i >= count / 2) {
@@ -493,6 +514,7 @@ function spawn() {
     const brute = (w >= 3 || l >= 1) && i % (last ? 4 : 5) === (last ? 3 : 4)
     const runner = (w >= 1 || l >= 1) && i % 3 === 2
     e.kind = brute ? 2 : runner ? 1 : 0
+    e.role = e.kind === 0 && i % 4 === 1 ? 1 : 0
     e.g.userData.kind = e.kind
     const size = [1, 0.95, 1.17][e.kind]
     e.g.scale.set(size, size * (0.93 + rnd() * 0.13), size)
@@ -1081,6 +1103,13 @@ function shoot() {
   const spec = arsenal[weapon]
   ammo[weapon]--
   shot = spec.delay
+  // Gunfire carries: the hot-tempered ones nearby come for the shooter.
+  let hunting = pool.filter((e) => e.hp > 0 && e.g.visible && e.alert > 0).length
+  for (const e of pool)
+    if (e.temper && e.kind !== 2 && e.hp > 0 && e.g.visible && e.g.position.distanceTo(player) < 13 && (e.alert > 0 || hunting < huntCap())) {
+      if (!e.alert) hunting++
+      e.alert = Math.max(e.alert, 3)
+    }
   flash.material.color.setHex(spec.color)
   kick = 1
   // View kick that springs back, plus a little climb that stays.
@@ -1134,13 +1163,14 @@ function bullet(
     wall: T.Box3 | undefined,
     ground = false
   const sphere = new T.Sphere()
-  let head = false
+  let head = false,
+    leg = false
   for (const e of pool) {
     if (!e.g.visible || e.hp <= 0 || skip.has(e)) continue
     for (const h of [0.43, 0.93, 1.29, 1.58]) {
       // Hit volumes follow the body's size (brutes are bigger).
-      sphere.center.copy(e.g.position)
-      sphere.center.y += h * e.g.scale.y
+      // Along the body's up axis, so a crawler's hit volumes lie low.
+      sphere.center.set(0, h * e.g.scale.y, 0).applyQuaternion(e.g.quaternion).add(e.g.position)
       sphere.radius = (h === 1.58 ? 0.255 : 0.357) * e.g.scale.x
       if (
         ray.intersectSphere(sphere, point) &&
@@ -1149,6 +1179,7 @@ function bullet(
         distance = point.distanceTo(cam.position)
         enemy = e
         head = h === 1.58
+        leg = h === 0.43
       }
     }
   }
@@ -1217,6 +1248,15 @@ function bullet(
     )
       e.g.position.copy(back)
     if (head) fx(2600, 180, 0.16, 0.22, true) // sharp crack on a headshot
+    // Shot: it turns on whoever shot it.
+    e.alert = Math.max(e.alert, e.kind === 2 ? 4 : 7)
+    // Legs shot out: down on the floor, still coming.
+    if (leg && e.hp > 0 && e.kind !== 2 && !e.crawl && rnd() < 0.55) {
+      e.crawl = 1
+      e.speed *= 0.42
+      e.lunge = 0
+      fx(130, 48, 0.5, 0.25, true)
+    }
     if (e.hp <= 0) {
       kills++
       e.fall = 0.64
@@ -1267,6 +1307,7 @@ function onBlast(b: Blast) {
     const k = 1 - dist / b.radius
     e.hp -= b.power * Math.pow(k, 0.6)
     e.hurt = 0.3
+    e.alert = Math.max(e.alert, 6)
     burst(at, 8, 0x913124)
     const away = at.sub(b.at).setY(0).normalize().multiplyScalar(1.4 * k)
     const back = e.g.position.clone().add(away)
@@ -1428,6 +1469,26 @@ function updateWave(dt: number) {
       banner('SECOND SURGE   /   MORE COMING OFF THE TRAIN', 2.5)
       fx(120, 40, 1.2, 0.3, true)
     }
+    // Flow fields toward the player and toward a spot behind them, for the
+    // ones hunting (see nav.ts). Re-seeded only when the target cell moves.
+    const live = pool.some((e) => e.hp > 0 && e.g.visible)
+    if (live) {
+      nav.toward(hunt, player, 40)
+      flankIn -= dt
+      if (flankIn <= 0) {
+        flankIn = 0.6
+        const behind = scratchFlank.set(player.x + Math.sin(yaw) * 3.5, player.y, player.z + Math.cos(yaw) * 3.5)
+        nav.toward(flank, nav.snap(behind, behind) ?? player, 40)
+      }
+    }
+    const flying = blasts.flying
+    // Only a pack hunts the player at once; the rest press on to the
+    // survivors unless they are shot.
+    let hunting = pool.filter((e) => e.hp > 0 && e.g.visible && e.alert > 0).length
+    // Pacing: when the player is hurting and already swarmed, the rest of
+    // the wave holds back a little longer.
+    if (hp < 35 && pool.filter((e) => e.hp > 0 && e.g.visible).length >= 4)
+      for (const e of pool) if (e.hp > 0 && timer < e.spawn) e.spawn += dt * 0.6
     for (const e of pool) {
       if (e.fall > 0) {
         e.fall -= dt
@@ -1464,37 +1525,77 @@ function updateWave(dt: number) {
         change('end')
         return
       }
+      // Perception: same side of the gates, then how far by foot.
+      const side = (player.z - gateZ) * (p.z - gateZ) >= 0
+      const path = side ? nav.distance(hunt, p) : Infinity
+      const sense = [7, 14, 4][e.kind]
+      if (path < sense && (e.alert > 0 || hunting < huntCap())) {
+        if (!e.alert) hunting++
+        e.alert = Math.max(e.alert, 1.2)
+      }
+      e.alert = Math.max(0, e.alert - dt)
       const close =
+        side &&
         p.distanceTo(player) < 2.4 &&
-        Math.abs(player.y - p.y) < 1.4 &&
-        (player.z - gateZ) * (p.z - gateZ) >= 0
-      const goal = close ? player : survivor.g.position
+        Math.abs(player.y - p.y) < 1.4
+      const chase = close || (side && path < Infinity && e.alert > 0)
+      const goal = chase ? player : survivor.g.position
       const passage = laneX(e.passage)
-      const dest = level.steer(p, e, passage, close, goal, waypoint)
+      let dest: T.Vector3
+      if (chase && !close && path > 1.6) {
+        // Hunting: walk the flow field; flankers take the long way round
+        // to come in from behind while they are still far off.
+        const route = e.role && path > 5 && nav.distance(flank, p) < Infinity ? flank : hunt
+        dest = nav.next(route, p, scratchRoute) ? scratchRoute : level.steer(p, e, passage, true, goal, waypoint)
+      } else dest = level.steer(p, e, passage, chase, goal, waypoint)
       const delta = scratchDelta.copy(dest).sub(p)
       delta.y = 0
+      // Live grenades: scatter away from them (brutes do not care).
+      if (e.kind !== 2)
+        for (const g of flying) {
+          const ax = p.x - g.x,
+            az = p.z - g.z,
+            d = Math.hypot(ax, az)
+          if (d < 4.5 && d > 0.01 && Math.abs(g.y - p.y) < 3) {
+            delta.normalize()
+            delta.x += (ax / d) * (4.5 - d) * 0.7
+            delta.z += (az / d) * (4.5 - d) * 0.7
+          }
+        }
+      // Lunge: a short burst at the player from a few metres out.
+      e.leap -= dt
+      e.lunge = Math.max(0, e.lunge - dt)
+      const reach = goal === player ? p.distanceTo(player) : Infinity
+      if (chase && !e.crawl && e.kind !== 2 && e.leap <= 0 && reach > 1.4 && reach < 3.4 && Math.abs(player.y - p.y) < 0.5) {
+        e.lunge = 0.34
+        e.leap = 2.2 + rnd() * 1.6
+        fx(220, 70, 0.32, 0.3, true)
+      }
       const facing = Math.atan2(delta.x, delta.z) - e.g.rotation.y
       e.g.rotation.y +=
         Math.atan2(Math.sin(facing), Math.cos(facing)) * Math.min(1, dt * 10)
       e.hurt -= dt
       e.cool -= dt
-      const attacking = p.distanceTo(goal) < 1.14
+      const attacking = p.distanceTo(goal) < (e.crawl ? 1.0 : 1.14)
       const oldX = p.x,
         oldZ = p.z
       if (!attacking && e.hurt <= 0) {
-        const step = delta.normalize().multiplyScalar(dt * e.speed)
+        const step = delta.normalize().multiplyScalar(dt * e.speed * (e.lunge > 0 ? 2.7 : 1))
         for (const other of pool) {
           if (other === e || !other.g.visible || other.hp <= 0) continue
           const offset = scratchOffset.copy(p).sub(other.g.position)
+          offset.y = 0
           const gap = offset.length()
-          if (gap < 0.54 && gap > 0.001)
-            step.x += (offset.x / gap) * (0.54 - gap) * dt * 5
+          if (gap < 0.58 && gap > 0.001) {
+            step.x += (offset.x / gap) * (0.58 - gap) * dt * 5
+            step.z += (offset.z / gap) * (0.58 - gap) * dt * 3
+          }
         }
         if (
           p.z > gateZ - 2 &&
           p.z < gateZ + 1.1 &&
           Math.abs(p.y - gate.y) < 0.5 &&
-          !close
+          !chase
         ) {
           step.x = T.MathUtils.clamp(passage - p.x, -dt * 2.5, dt * 2.5)
         }
@@ -1518,8 +1619,8 @@ function updateWave(dt: number) {
       } else if (attacking && e.cool <= 0) {
         e.cool = 0.62
         fx(270, 55, 0.34, 0.51, true)
-        if (close) {
-          hp = Math.max(0, hp - (e.kind === 2 ? 26 : 16))
+        if (goal === player) {
+          hp = Math.max(0, hp - (e.kind === 2 ? 26 : e.crawl ? 10 : 16))
           damage = 1
         } else {
           survivor.fear = 1
@@ -1547,6 +1648,17 @@ function updateWave(dt: number) {
         e.phase,
         attacking ? Math.max(0, Math.sin((e.cool - 0.46) * 7.2)) : 0,
       )
+      if (e.crawl) {
+        // Down on its chest, dragging itself on its arms.
+        e.g.rotation.order = 'YXZ'
+        e.g.rotation.x = T.MathUtils.damp(e.g.rotation.x, 1.3, 8, dt)
+        const [, l, a, r, b] = e.g.children
+        l.rotation.x = -0.2 + 0.1 * Math.sin(e.phase)
+        r.rotation.x = -0.2 - 0.1 * Math.sin(e.phase)
+        a.rotation.x = -2.4 + 0.5 * Math.sin(e.phase)
+        b.rotation.x = -2.4 - 0.5 * Math.sin(e.phase)
+      } else if (e.lunge > 0) e.g.rotation.x = 0.25 * Math.sin((e.lunge / 0.34) * Math.PI)
+      else if (e.g.rotation.x) e.g.rotation.x = 0
       if (e.hurt > 0) {
         e.g.children[0].rotation.x -= e.hurt * 2.2
         e.g.children[0].children[1].rotation.z += e.hurt * 1.7
