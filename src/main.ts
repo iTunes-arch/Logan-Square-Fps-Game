@@ -14,6 +14,8 @@ import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboa
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
 import { acoustics, type Acoustics } from './acoustics'
 import { touchControls } from './touch'
+import { versionBadge, checkVersion } from './version'
+versionBadge(document.getElementById('build') as HTMLButtonElement)
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -577,6 +579,7 @@ function change(state: State) {
     survivors.forEach((s) => (s.g.visible = true))
   }
   el('edition').textContent = level.footer
+  if (title) checkVersion()
   if (!title) run = null
   el('tag').textContent = title
     ? run

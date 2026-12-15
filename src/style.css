@@ -878,3 +878,40 @@ body.touch main {
 .tb.empty {
   opacity: 0.35;
 }
+
+/* Build badge under the title buttons: green when this is the newest
+   published build, amber (and tappable) when an update is waiting. */
+#build {
+  display: block;
+  margin-top: 1.6vh;
+  padding: 6px 10px;
+  border: 1px solid #fff4;
+  background: #000a;
+  color: #cbd8e6;
+  font: bold 11px 'Roboto Mono', 'DejaVu Sans Mono', monospace;
+  letter-spacing: 0.1em;
+  text-shadow: none;
+  cursor: default;
+  opacity: 1;
+}
+#build:empty {
+  display: none;
+}
+#build[data-state='latest'] {
+  border-color: #3ddc84;
+  color: #3ddc84;
+}
+#build[data-state='downloading'],
+#build[data-state='ready'] {
+  border-color: #ffb000;
+  color: #ffb000;
+}
+#build[data-state='ready'] {
+  cursor: pointer;
+  animation: buildPulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes buildPulse {
+  to {
+    background: #ffb00033;
+  }
+}

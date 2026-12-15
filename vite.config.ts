@@ -1,12 +1,39 @@
-import { defineConfig } from 'vite'
+import { execSync } from 'node:child_process'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// The build stamp shown on the title screen: the commit and when it was made.
+// version.json carries the same stamp and is never precached, so the title
+// screen can ask the server whether a newer build has been published.
+const git = (args: string) => {
+  try {
+    return execSync('git ' + args, { encoding: 'utf8' }).trim()
+  } catch {
+    return ''
+  }
+}
+const build = {
+  id: (process.env.GITHUB_SHA || git('rev-parse HEAD') || 'dev').slice(0, 7),
+  time: git('log -1 --format=%cI') || new Date().toISOString(),
+}
+const stamp: Plugin = {
+  name: 'build-stamp',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) })
+  },
+}
 
 export default defineConfig({
   build: { target: 'es2022' },
   base: '/Logan-Square-Fps-Game/',
+  define: { __BUILD__: JSON.stringify(build) },
   plugins: [
+    stamp,
     VitePWA({
-      registerType: 'autoUpdate',
+      // The title screen offers the update instead of reloading mid-wave.
+      registerType: 'prompt',
+      injectRegister: false,
       manifest: {
         name: 'Logan Square',
         short_name: 'Logan Square',
