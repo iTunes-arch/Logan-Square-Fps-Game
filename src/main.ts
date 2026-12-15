@@ -11,6 +11,7 @@ import { person, animate, crowd, idle } from './actors'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
 import { WAVES_PER_STOP, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
+import { acoustics, type Acoustics } from './acoustics'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -119,32 +120,14 @@ let sound = localStorage.getItem('sound') !== 'off',
   ac: AudioContext | undefined
 el('audio').classList.toggle('off', !sound)
 let ambience: ReturnType<typeof stationSound> | undefined
-let ambienceSend: GainNode | undefined
+let room: Acoustics | undefined
 let noiseBed: AudioBuffer | undefined
 function initAudio() {
   ac ??= new AudioContext()
-  ambience ??= stationSound(ac)
-  if (!ambienceSend) {
-    ambienceSend = ac.createGain()
-    // Short tiled-wall reflections and a darker tail for the tunnel.
-    for (const [time, gain, cutoff] of [
-      [0.046, 0.15, 4200],
-      [0.091, 0.105, 2750],
-      [0.179, 0.069, 1630],
-      [0.267, 0.046, 910],
-    ]) {
-      const delay = ac.createDelay(),
-        filter = ac.createBiquadFilter(),
-        level = ac.createGain()
-      delay.delayTime.value = time
-      level.gain.value = gain
-      filter.frequency.value = cutoff
-      ambienceSend
-        .connect(delay)
-        .connect(filter)
-        .connect(level)
-        .connect(ac.destination)
-    }
+  const outdoor = level.id === 'california'
+  room ??= acoustics(ac, outdoor)
+  ambience ??= stationSound(ac, room.master, outdoor)
+  if (!noiseBed) {
     noiseBed = ac.createBuffer(1, Math.ceil(ac.sampleRate * 7), ac.sampleRate)
     const data = noiseBed.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -164,8 +147,8 @@ function fx(
     amp = ac.createGain()
   amp.gain.setValueAtTime(volume, t)
   amp.gain.exponentialRampToValueAtTime(0.0001, t + time)
-  amp.connect(ac.destination)
-  if (ambienceSend) amp.connect(ambienceSend)
+  amp.connect(room!.master)
+  amp.connect(room!.send)
   if (noise) {
     const src = ac.createBufferSource(),
       filter = ac.createBiquadFilter()
@@ -799,6 +782,7 @@ function shoot() {
   pitch = Math.min(1.36, pitch + punch * 0.18)
   const soundProfile = [1, 0.78, 0.63, 1.34][weapon]
   fx(170 * soundProfile, 34, 0.28, 0.37)
+  fx(95 * soundProfile, 38, 0.16, 0.42) // chest thump
   fx(6400 * soundProfile, 320, 0.245 / soundProfile, 0.49, true)
   fx(1280, 120, 0.49, 0.14, true, 0.062)
   fx(510, 64, 0.65, 0.092, true, 0.135)
