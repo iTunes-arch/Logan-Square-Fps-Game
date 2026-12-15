@@ -316,7 +316,10 @@ let roll = 0,
   recoil = 0,
   recoilYaw = 0,
   turn = 0,
-  lastYaw = 0
+  lastYaw = 0,
+  // Sprint slide: seconds left, and how far the view has dropped.
+  slide = 0,
+  duck = 0
 let yaw = 0,
   pitch = 0,
   time = 0,
@@ -429,7 +432,7 @@ function reset() {
   gates.reset()
   vy = landing = 0
   vel.set(0, 0)
-  recoil = recoilYaw = roll = turn = 0
+  recoil = recoilYaw = roll = turn = slide = duck = 0
   onFloor = true
   hp = 100
   kills = 0
@@ -616,6 +619,16 @@ window.onkeydown = (e) => {
   }
   if (['Escape', 'KeyP'].includes(e.code)) change('pause')
   if (e.code === 'KeyR') refill()
+  if ((e.code === 'KeyC' || e.code === 'ControlLeft') && onFloor && slide <= 0) {
+    // Slide out of a sprint: a burst of speed that bleeds off, low view.
+    const speed = Math.hypot(vel.x, vel.y)
+    if (speed > 5) {
+      e.preventDefault()
+      slide = 0.8
+      vel.multiplyScalar(8.6 / speed)
+      fx(900, 180, 0.7, 0.16, true)
+    }
+  }
   if (/^Digit[1-4]$/.test(e.code)) {
     switchTime = 0.25
     weapon = Number(e.code.slice(-1)) - 1
@@ -678,10 +691,17 @@ function walk(dt: number) {
   const speed = (sprinting ? 6.45 : 4.21) * (1 - 0.51 * aim)
   // Quick to start, a little slower to stop, little steering in the air.
   const want = vec.length() > 0
-  const rate = onFloor ? (want ? 13 : 10) : 2.2
-  const k = 1 - Math.exp(-rate * dt)
-  vel.x += (vec.x * speed - vel.x) * k
-  vel.y += (vec.z * speed - vel.y) * k
+  slide = Math.max(0, slide - dt)
+  duck = T.MathUtils.lerp(duck, slide > 0.12 ? 1 : 0, 1 - Math.exp(-(slide > 0 ? 14 : 7) * dt))
+  if (slide > 0 && onFloor) {
+    // Little steering and slow friction while sliding.
+    vel.multiplyScalar(Math.exp(-1.1 * dt))
+  } else {
+    const rate = onFloor ? (want ? 13 : 10) : 2.2
+    const k = 1 - Math.exp(-rate * dt)
+    vel.x += (vec.x * speed - vel.x) * k
+    vel.y += (vec.z * speed - vel.y) * k
+  }
   const dx = vel.x * dt,
     dz = vel.y * dt
   if (!blocked(player.x + dx, player.z)) player.x += dx
@@ -704,6 +724,7 @@ function walk(dt: number) {
       vy = 0
       onFloor = true
       fx(210, 54, 0.24, 0.27, true)
+      step(1.4)
     }
   }
   if (onFloor) {
@@ -711,18 +732,15 @@ function walk(dt: number) {
     move += dist * 2.75
   }
   landing *= Math.exp(-12 * dt)
-  if (Math.floor(move / Math.PI) !== lastFoot) {
+  if (Math.floor(move / Math.PI) !== lastFoot && slide <= 0) {
     lastFoot = Math.floor(move / Math.PI)
-    fx(310, 90, 0.17, 0.21, true)
-    fx(920 + Math.random() * 240, 240, 0.117, 0.093, true, 0.023)
-    if (level.slope(player.x, player.z, player.y))
-      fx(127, 74, 0.24, 0.056, false, 0.032)
+    step(0.6 + 0.6 * Math.min(1, dist / dt / 6.45))
   }
   // Bob grows with speed: a side sway every stride, a dip every step.
   const pace = Math.min(1, Math.hypot(vel.x, vel.y) / 6.45)
   const sideways = Math.cos(yaw) * vel.x - Math.sin(yaw) * vel.y
   cam.position.copy(player)
-  cam.position.y += 1.59 + Math.sin(move) * (0.012 + 0.03 * pace) * (1 - 0.7 * aim) - landing
+  cam.position.y += 1.59 + Math.sin(move) * (0.012 + 0.03 * pace) * (1 - 0.7 * aim) * (1 - duck) - landing - 0.62 * duck
   cam.position.x += Math.cos(yaw) * Math.sin(move / 2) * 0.018 * pace * (1 - aim)
   cam.position.z -= Math.sin(yaw) * Math.sin(move / 2) * 0.018 * pace * (1 - aim)
   if (
@@ -743,11 +761,27 @@ function walk(dt: number) {
   cam.rotation.set(
     pitch + kick * 0.011 + recoil - landing * 0.28,
     yaw + recoilYaw,
-    roll + Math.sin(move / 2) * 0.004 * pace,
+    roll + Math.sin(move / 2) * 0.004 * pace * (1 - duck) + 0.045 * duck,
     'YXZ',
   )
-  cam.fov = 68 + sprintFov - arsenal[weapon].zoom * aim
+  cam.fov = 68 + sprintFov + 4 * duck - arsenal[weapon].zoom * aim
   cam.updateProjectionMatrix()
+}
+// A footstep (or a landing, louder) that sounds like what is underfoot:
+// hollow knocks on the timber deck, ringing steel, a gritty scuff on stone.
+function step(loud: number) {
+  const under = level.surface?.(player, v(0, 1, 0)) ?? 'stone'
+  if (under === 'wood') {
+    fx(180, 70, 0.16, 0.2 * loud)
+    fx(700, 160, 0.09, 0.07 * loud, true, 0.01)
+  } else if (under === 'metal') {
+    fx(1400 + Math.random() * 300, 900, 0.12, 0.04 * loud)
+    fx(2600, 600, 0.08, 0.07 * loud, true, 0.01)
+  } else {
+    fx(310, 90, 0.17, 0.21 * loud, true)
+    fx(920 + Math.random() * 240, 240, 0.117, 0.093 * loud, true, 0.023)
+  }
+  if (level.slope(player.x, player.z, player.y)) fx(127, 74, 0.24, 0.056 * loud, false, 0.032)
 }
 function shoot() {
   if (!ammo[weapon]) {

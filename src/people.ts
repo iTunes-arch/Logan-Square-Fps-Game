@@ -4,10 +4,10 @@ import peopleURL from './cast.glb?url'
 import { place } from './depot'
 import * as T from 'three'
 import { G, panel, shade, half, texture, noise } from './art'
-import infected from './infected.avif'
-import passengers from './passengers.avif'
-import fabric from './fabric.avif'
-import jackets from './jackets.avif'
+import infected from './infected.webp'
+import passengers from './passengers.webp'
+import fabric from './fabric.webp'
+import jackets from './jackets.webp'
 
 // Atlas layout: faces above, garment fronts and cloth swatches below.
 // One sampler for the whole crowd, including hands, shoes and hair.

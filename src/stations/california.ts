@@ -25,7 +25,7 @@ const textures = import.meta.glob('../assets/california/tex/*.{webp,avif}', {
   query: '?url',
   import: 'default',
 }) as Record<string, string>
-const lightmaps = import.meta.glob('../assets/california/lm-*.avif', {
+const lightmaps = import.meta.glob('../assets/california/lm-*.{webp,avif}', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -424,7 +424,8 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   const lightMap = (atlas: string) => {
     let t = lms.get(atlas)
     if (!t) {
-      const url = lightmaps['../assets/california/lm-' + atlas + '.avif']
+      const lm = '../assets/california/lm-' + atlas
+      const url = lightmaps[lm + '.webp'] ?? lightmaps[lm + '.avif']
       if (!url) return undefined
       t = loader.load(url)
       t.flipY = false

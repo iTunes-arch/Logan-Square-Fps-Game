@@ -378,12 +378,17 @@ def bake(atlases=None, quality=1.0):
         mask = shadow[..., 0:1]
         rgba = np.concatenate([enc, mask], -1)[::-1]  # Blender rows start at the bottom
         out = Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), 'RGBA')
-        path = os.path.join(OUT, f'lm-{atlas}.avif')
-        # AVIF with full-resolution colour (4:4:4): WebP's 4:2:0 chroma
-        # smears colour across chart edges, and lossless costs 2-3x the size.
-        if atlas == 'ground':
-            out = out.resize((size // 2, size // 2), Image.LANCZOS)
-        out.save(path, 'AVIF', quality=75 if atlas == 'core' else 60, subsampling='4:4:4', speed=4)
+        # Close-up surfaces: lossless WebP, free of seams. Distant atlases:
+        # AVIF with full-resolution colour (4:4:4), since WebP's 4:2:0 chroma
+        # smears colour across chart edges.
+        for ext in ('webp', 'avif'):
+            old = os.path.join(OUT, f'lm-{atlas}.{ext}')
+            if os.path.exists(old):
+                os.remove(old)
+        if atlas == 'core':
+            out.save(os.path.join(OUT, 'lm-core.webp'), lossless=True, quality=100, method=4, exact=True)
+        else:
+            out.save(os.path.join(OUT, f'lm-{atlas}.avif'), 'AVIF', quality=88, subsampling='4:4:4', speed=4)
         print('saved', atlas)
     export(objs)
 

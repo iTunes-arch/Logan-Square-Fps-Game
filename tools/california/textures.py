@@ -67,8 +67,8 @@ def normal_from(h, strength):
     return np.stack([nx / l, ny / l, nz / l], -1)
 
 
-# Big colour maps are written as AVIF (4:4:4), the rest as WebP.
-AVIF = {'posters'}
+# Colour maps named here are written as AVIF (4:4:4), the rest as WebP.
+AVIF: set[str] = set()
 
 
 def save(name, color, normal=None, alpha=None):

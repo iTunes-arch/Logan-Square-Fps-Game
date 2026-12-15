@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { halo } from './art'
 import file from './heritage.glb?url'
-import surface from './heritage.avif'
+import surface from './heritage.webp'
 
 // Original non-functional camera art. Each silhouette and the shared glove
 // are one mesh apiece. The vertex colors carry finish ID and baked occlusion.

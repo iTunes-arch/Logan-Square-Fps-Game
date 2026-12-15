@@ -1,7 +1,7 @@
 import { grainMap } from './depot'
 import { reflection } from './reflection'
 import * as T from 'three'
-import surfaces from './surfaces.avif'
+import surfaces from './surfaces.webp'
 import { texture, grad, noise, rnd } from './art'
 
 // Blend the material scans into the original light maps once, off the render loop.

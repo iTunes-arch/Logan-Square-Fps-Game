@@ -16,7 +16,7 @@ import {
   shade,
 } from './art'
 import { alloy, cladding, distress } from './finish'
-import mosaic from './mosaic.avif'
+import mosaic from './mosaic.webp'
 
 const art = new T.TextureLoader().load(mosaic)
 art.colorSpace = T.SRGBColorSpace
