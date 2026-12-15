@@ -65,6 +65,51 @@
       <div id="hurt"></div>
     </section>
     <div id="fade"></div>
+    <div id="loading" aria-live="polite">
+      <p class="kicker">NEXT STOP</p>
+      <p class="name"></p>
+      <p class="bar"><span></span></p>
+    </div>
+    <script>
+      // Arriving by train: skip the title and show the stop while it loads.
+      try {
+        var ride = JSON.parse(sessionStorage.getItem('ride') || 'null')
+        if (ride && ride.to) {
+          document.documentElement.classList.add('arriving')
+          var names = { logan: 'LOGAN SQUARE', california: 'CALIFORNIA', western: 'WESTERN' }
+          document.querySelector('#loading .name').textContent = names[ride.to] || ''
+        }
+      } catch (e) {}
+    </script>
+    <div id="ending" hidden>
+      <div class="grade"></div>
+      <div class="dust"></div>
+      <div class="bars"><i></i><i></i></div>
+      <div class="verse v1">
+        <p>Iron spine of light &mdash;</p>
+        <p>the last of us ride its back</p>
+        <p>toward glass towers.</p>
+        <cite>from The Book of the Blue Line</cite>
+      </div>
+      <div class="verse v2">
+        <p>Ash drifts like dune sand</p>
+        <p>over stations no one guards.</p>
+        <p>The rails remember.</p>
+        <cite>from The Book of the Blue Line</cite>
+      </div>
+      <div class="verse v3">
+        <p>Hold fear like a coal;</p>
+        <p>let it burn down into light.</p>
+        <p>The train still moves on.</p>
+        <cite>from The Book of the Blue Line</cite>
+      </div>
+      <div class="card">
+        <p class="kicker">THE LINE CONTINUES</p>
+        <h2>NEXT STOP<br />DAMEN</h2>
+        <p class="stats"></p>
+        <button id="again">RETURN TO THE PLATFORM</button>
+      </div>
+    </div>
     <div id="rotate">
       <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 14a9 9 0 0 0 7 7M21 10a9 9 0 0 0-7-7" /></svg>
       ROTATE TO LANDSCAPE

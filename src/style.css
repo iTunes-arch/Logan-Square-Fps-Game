@@ -931,3 +931,36 @@ body.touch main {
   width: 108%;
   height: 108%;
 }
+
+/* Arriving by train: no title, just the stop while the station loads. */
+#loading{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;background:radial-gradient(ellipse at 50% 60%,#0d2236 0%,#04070b 70%);color:#e6edf2;font-family:'Barlow Condensed',Impact,sans-serif;text-align:center}
+.arriving #loading{display:flex}
+.arriving #menu{display:none!important}
+#loading .kicker{margin:0;font-size:clamp(12px,1.6vw,18px);letter-spacing:.55em;opacity:.7}
+#loading .name{margin:0;font-size:clamp(44px,8vw,110px);letter-spacing:.08em;font-weight:700;line-height:1}
+#loading .bar{width:min(46vw,420px);height:2px;margin:3vh 0 0;background:#ffffff1f;overflow:hidden}
+#loading .bar span{display:block;width:30%;height:100%;background:#4fb3ff;animation:loadbar 1.3s ease-in-out infinite}
+@keyframes loadbar{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}
+
+/* The ending: letterbox, dusk grade, drifting dust and three verses. */
+#ending{position:fixed;inset:0;z-index:42;pointer-events:none;color:#f4e7cf;font-family:'Cormorant Garamond',Garamond,'Iowan Old Style','Palatino Linotype',Georgia,serif;text-align:center}
+#ending[hidden]{display:none}
+body.ending #stamp,body.ending #hud,body.ending #touch,body.ending aside,body.ending #fx,body.ending #scope{display:none!important}
+#ending .grade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#ffb35a40 0%,#ff8a3a22 35%,#14202c70 100%);mix-blend-mode:soft-light;opacity:0}
+#ending .grade::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,#000000a6 100%)}
+#ending .bars i{position:absolute;display:block;left:0;right:0;width:auto;height:0;border-radius:0;outline:none;background:#000}
+#ending .bars i:first-child{top:0}
+#ending .bars i:last-child{bottom:0}
+#ending .dust{position:absolute;inset:0;overflow:hidden}
+#ending .dust b{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe2b0;opacity:0;filter:blur(.6px);animation:drift linear infinite}
+@keyframes drift{0%{opacity:0;transform:translate(0,0)}15%{opacity:.55}85%{opacity:.35}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+#ending .verse{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%)}
+#ending .verse p,#ending .verse cite{font-family:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,'Liberation Serif',serif;color:#f4e7cf;line-height:1.35}
+#ending .verse p{margin:.25em 0;font-size:clamp(22px,3.6vw,46px);font-style:italic;font-weight:400;letter-spacing:.04em;text-shadow:0 2px 18px #000a;opacity:0}
+#ending .verse cite{display:block;margin-top:1.6em;font-style:normal;font-size:clamp(10px,1.1vw,14px);letter-spacing:.5em;text-transform:uppercase;opacity:0}
+#ending .card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none}
+#ending.done .card{pointer-events:auto}
+#ending .card .kicker{margin:0;font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(12px,1.4vw,17px);letter-spacing:.7em;opacity:.8}
+#ending .card h2{margin:.25em 0 .35em;font-family:'Barlow Condensed',Impact,sans-serif;font-weight:700;font-size:clamp(46px,8.4vw,120px);line-height:.92;letter-spacing:.06em;color:#fff3dd;text-shadow:0 4px 40px #ff9a4066}
+#ending .card .stats{margin:0 0 3vh;font-family:'Roboto Mono','DejaVu Sans Mono',monospace;font-size:clamp(11px,1.2vw,15px);letter-spacing:.25em;opacity:.85}
+#ending .card button{font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(14px,1.6vw,20px);letter-spacing:.35em;padding:.8em 1.8em;color:#fff3dd;background:#0000;border:1px solid #fff3dd88;cursor:pointer}

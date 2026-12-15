@@ -10,6 +10,7 @@ import { halo, rnd } from './art'
 import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd } from './actors'
 import { survivor, pose } from './survivors'
+import { navGrid } from './nav'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
 import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboard, seat, fitted } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
@@ -55,11 +56,43 @@ const gates = makeGates(
   gate,
 )
 const laneX = gates.laneX
+// Walk grid for the infected over everything between the train and the
+// survivors (see nav.ts), and the flow fields they hunt the player with.
+const nav = (() => {
+  const xs: number[] = [level.train.x],
+    zs: number[] = [level.train.stop, gate.z, level.start.at[2]]
+  for (const [x, , z] of level.survivors) xs.push(x), zs.push(z)
+  const o = new T.Vector3()
+  for (let i = 0; i < 20; i++) {
+    level.spawn(i, level.train.stop, o)
+    xs.push(o.x)
+    zs.push(o.z)
+  }
+  const box = {
+    x0: Math.min(...xs) - 24,
+    x1: Math.max(...xs) + 24,
+    z0: Math.min(...zs) - 30,
+    z1: Math.max(...zs) + 30,
+  }
+  const top = Math.max(level.train.y, gate.y, ...level.survivors.map((s) => s[1])) + 3
+  const probes: number[] = []
+  for (let y = -1; y <= top; y += 0.75) probes.push(y)
+  const t0 = performance.now()
+  const grid = navGrid(level, box, probes)
+  if (import.meta.env.DEV)
+    console.info('nav', grid.nodes, 'nodes', grid.edges, 'links', Math.round(performance.now() - t0), 'ms', box)
+  return grid
+})()
+const hunt = nav.field(),
+  flank = nav.field()
 const walker = { gate: -1 }
 let vy = 0,
   onFloor = true,
   landing = 0
 const { to: next, dir: nextDir } = nextStation(stationId, arrivingDir(stationId))
+// The end of the line for now: heading downtown from the last station, the
+// ride ends in the closing cutscene instead of the next stop.
+const finalStop = stationIds.indexOf(stationId) === stationIds.length - 1 && arrivingDir(stationId) > 0
 buildTrain(stationNames[next])
 pack()
 scene.add(train)
@@ -106,7 +139,7 @@ function resize() {
   )
   render.setSize(Math.round((w / h) * size), Math.round(size), false)
 }
-type State = 'title' | 'play' | 'pause' | 'end'
+type State = 'title' | 'play' | 'pause' | 'end' | 'ending'
 let mode: State = 'title'
 const settings = ['quality', 'adaptive', 'metrics', 'sensitivity', 'smooth']
 for (const id of settings) {
@@ -432,12 +465,12 @@ function spawn() {
   const w = stopWave(),
     l = leg(),
     last = finale()
-  const count = Math.min(pool.length, 4 + w * 2 + l * 2 + (last ? 2 : 0))
+  const count = Math.min(pool.length, 6 + w * 2 + l * 3 + (last ? 3 : 0))
   surge = 0
   // Seconds between groups of four, shorter further down the line.
-  const gap = Math.max(0.8, 1.28 - l * 0.12)
+  const gap = Math.max(0.55, 0.95 - l * 0.12)
   pool.forEach((e, i) => {
-    e.hp = i < count ? 2 + l : 0
+    e.hp = i < count ? 3 + l : 0
     e.fall = 0
     e.g.visible = false
     e.lane =
@@ -457,15 +490,15 @@ function spawn() {
       e.spawn += 7
       if (i < count && (!surge || e.spawn < surge)) surge = e.spawn
     }
-    const brute = (w >= 4 || l >= 1) && i % (last ? 5 : 6) === 5 - (last ? 1 : 0)
-    const runner = (w >= 3 || l >= 1) && i % 4 === 2
+    const brute = (w >= 3 || l >= 1) && i % (last ? 4 : 5) === (last ? 3 : 4)
+    const runner = (w >= 1 || l >= 1) && i % 3 === 2
     e.kind = brute ? 2 : runner ? 1 : 0
     e.g.userData.kind = e.kind
     const size = [1, 0.95, 1.17][e.kind]
     e.g.scale.set(size, size * (0.93 + rnd() * 0.13), size)
     e.g.children[5].visible = e.g.children[6].visible = true
     e.g.rotation.set(0, level.spawn(i, train.position.z, e.g.position), 0)
-    e.speed = (1.32 + Math.min((w + l * 2) * 0.14, 1.74) + rnd() * 0.47) * [1, 1.45, 0.68][e.kind]
+    e.speed = (1.62 + Math.min((w + l * 2) * 0.16, 1.9) + rnd() * 0.55) * [1, 1.5, 0.74][e.kind]
     if (e.hp) e.hp = [e.hp, Math.max(1, e.hp - 1), Math.ceil(e.hp * 2.5)][e.kind]
   })
 }
@@ -533,6 +566,107 @@ function reset() {
     return
   }
   arrival()
+}
+// The closing cutscene: the train leaves the last station for downtown,
+// seen in three slow shots under a dusk grade while three verses appear.
+let endT = 0
+function startEnding() {
+  mode = 'ending'
+  endT = 0
+  if (document.pointerLockElement) document.exitPointerLock()
+  el('hud').hidden = true
+  el('menu').hidden = true
+  scopeView(0)
+  const box = el('ending')
+  const dust = box.querySelector('.dust')!
+  dust.innerHTML = ''
+  for (let i = 0; i < 46; i++) {
+    const b = document.createElement('b')
+    const size = 1.5 + Math.random() * 3
+    b.style.cssText =
+      `left:${Math.random() * 100}%;top:${20 + Math.random() * 70}%;width:${size}px;height:${size}px;` +
+      `animation-duration:${9 + Math.random() * 10}s;animation-delay:${-Math.random() * 12}s;` +
+      `--dx:${40 + Math.random() * 160}px;--dy:${-30 - Math.random() * 90}px`
+    dust.appendChild(b)
+  }
+  const alive = survivors.filter((s) => s.hp > 0).length
+  box.querySelector('.stats')!.textContent =
+    'WAVES HELD ' + round + '   ·   INFECTED ' + kills + '   ·   SURVIVORS ' + alive + ' / ' + survivors.length
+  box.hidden = false
+  box.classList.remove('done')
+  document.body.classList.add('ending')
+  // A low drone under the shots, swelling with each verse.
+  if (sound) {
+    fx(55, 54, 12, 0.32)
+    fx(82.5, 81, 12, 0.16, false, 0.4)
+    fx(110, 109, 10, 0.08, false, 10)
+    fx(41, 40, 14, 0.3, false, 19.5)
+    fx(165, 164, 9, 0.05, false, 21)
+  }
+}
+const endLook = v()
+function endingCamera(t: number) {
+  const { x, y, stop } = level.train
+  const tz = train.position.z
+  const ease = (a: number, b: number) => T.MathUtils.smoothstep(t, a, b)
+  if (t < 10) {
+    // Low on the far track past the canopy's end: the train comes out of
+    // the station toward us and sweeps by.
+    const k = ease(0, 10)
+    cam.position.set(x + 3.8, y + 0.9 + 0.5 * k, stop + 52 - 3 * k)
+    endLook.set(x, y + 1.4, Math.min(tz + 4, stop + 80))
+  } else if (t < 20) {
+    // On the empty platform, low, the train shrinking down the line.
+    const k = ease(10, 20)
+    cam.position.set(x + 3.3 - 0.4 * k, y + 0.9 + 0.7 * k, stop - 7 + 5 * k)
+    endLook.set(x - 0.5, y + 2 + 1.5 * k, stop + 140)
+  } else {
+    // Crane up over the canopy and turn toward downtown's towers.
+    const k = ease(20, 32)
+    cam.position.set(x + 1, y + 3 + 26 * k, stop + 10 - 8 * k)
+    endLook.set(x, y + 4 + 22 * k, stop - 420)
+  }
+  cam.lookAt(endLook)
+  cam.fov = 50
+  cam.updateProjectionMatrix()
+  // Fade through black between shots and in at the start.
+  const cut = Math.max(0, 1 - Math.abs(t - 10) / 0.7, 1 - Math.abs(t - 20) / 0.7, 1 - t / 1.6)
+  fade(T.MathUtils.clamp(cut, 0, 1))
+  overlay(t)
+}
+// The overlay runs on the cutscene clock, so it stays with the shots.
+function overlay(t: number) {
+  const box = el('ending')
+  const s = T.MathUtils.smoothstep
+  ;(box.querySelector('.grade') as HTMLElement).style.opacity = String(s(t, 0.5, 6))
+  // Letterbox to 2.39:1 whatever the screen's shape (a little on a phone).
+  const crop = Math.max(5, (1 - innerWidth / innerHeight / 2.39) * 50)
+  for (const bar of box.querySelectorAll<HTMLElement>('.bars i'))
+    bar.style.height = crop * s(t, 0, 2.2) + 'vh'
+  box.querySelectorAll<HTMLElement>('.verse').forEach((verse, i) => {
+    const start = 1.6 + i * 10,
+      out = 9 + i * 10
+    const lines = verse.querySelectorAll<HTMLElement>('p, cite')
+    lines.forEach((line, j) => {
+      const a = s(t, start + j * 1.6, start + j * 1.6 + 2.4) * (1 - s(t, out, out + 1.6))
+      line.style.opacity = String(a)
+      line.style.filter = `blur(${(1 - a) * 7}px)`
+      line.style.transform = `translateY(${(1 - a) * 8}px)`
+    })
+  })
+  const card = box.querySelector<HTMLElement>('.card')!
+  const c = s(t, 31, 34)
+  card.style.opacity = String(c)
+  card.style.filter = `blur(${(1 - c) * 6}px)`
+  box.classList.toggle('done', c > 0.6)
+}
+el('again').onclick = () => {
+  el('ending').hidden = true
+  document.body.classList.remove('ending')
+  train.visible = true
+  const url = new URL(location.href)
+  url.searchParams.set('station', stationIds[0])
+  location.href = url.toString()
 }
 function fade(a: number) {
   el('fade').style.opacity = String(a)
@@ -656,6 +790,12 @@ window.onmousemove = (e) => {
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onmousedown = (e) => {
   if (benchmark) return
+  // After a seamless arrival the pointer is not locked yet: a click locks it.
+  if (mode === 'play' && !document.pointerLockElement && !pad?.active) {
+    try {
+      canvas.requestPointerLock()?.catch(() => {})
+    } catch {}
+  }
   if (mode === 'play') {
     if (e.button === 0) {
       if (!fire && shot <= 0 && reload <= 0) shoot()
@@ -664,6 +804,8 @@ canvas.onmousedown = (e) => {
     if (e.button === 2) right = true
   }
 }
+// Audio cannot start without a gesture; the first touch or click wakes it.
+window.addEventListener('pointerdown', () => void ac?.resume())
 window.onmouseup = (e) => {
   if (e.button === 0) fire = false
   if (e.button === 2) right = false
@@ -700,7 +842,7 @@ window.onkeydown = (e) => {
     crouchOrSlide()
   }
   if (e.code === 'KeyG') throwGrenade()
-  if (/^Digit[1-8]$/.test(e.code)) pick(Number(e.code.slice(-1)) - 1)
+  if (/^Digit[0-9]$/.test(e.code)) pick((Number(e.code.slice(-1)) + 9) % 10)
 }
 window.addEventListener(
   'wheel',
@@ -1224,6 +1366,11 @@ function trip() {
     }
     // Pull away gently (no jolt), then settle into steady acceleration.
     carry(level.train.stop + (0.6 * t * t * t) / (t + 1))
+    if (finalStop) {
+      if (mode === 'play' && timer > 2.4) startEnding()
+      if (train.position.z > level.train.stop + 170) train.visible = false
+      return
+    }
     fade(T.MathUtils.smoothstep(timer, DEPART - 2.6, DEPART - 0.3))
     if (timer > DEPART && !leaving) {
       leaving = true
@@ -1318,7 +1465,7 @@ function updateWave(dt: number) {
         return
       }
       const close =
-        p.distanceTo(player) < 1.23 &&
+        p.distanceTo(player) < 2.4 &&
         Math.abs(player.y - p.y) < 1.4 &&
         (player.z - gateZ) * (p.z - gateZ) >= 0
       const goal = close ? player : survivor.g.position
@@ -1369,14 +1516,14 @@ function updateWave(dt: number) {
         }
         p.y = level.floor(p.x, p.z, p.y)
       } else if (attacking && e.cool <= 0) {
-        e.cool = 0.89
+        e.cool = 0.62
         fx(270, 55, 0.34, 0.51, true)
         if (close) {
-          hp = Math.max(0, hp - (e.kind === 2 ? 20 : 12))
+          hp = Math.max(0, hp - (e.kind === 2 ? 26 : 16))
           damage = 1
         } else {
           survivor.fear = 1
-          survivor.hp = Math.max(0, survivor.hp - 10)
+          survivor.hp = Math.max(0, survivor.hp - 14)
           survivor.g.visible = !!survivor.hp
           banner(survivor.hp ? 'SURVIVORS UNDER ATTACK' : 'SURVIVOR LOST', 1.1)
         }
@@ -1668,6 +1815,10 @@ function tick(now: number) {
     level.titleCamera(cam, time)
     cam.updateProjectionMatrix()
     extras.forEach((g, i) => animate(g, time * 1.5 + i * 2))
+  } else if (mode === 'ending') {
+    endT += dt
+    updateWave(dt)
+    endingCamera(endT)
   } else {
     const lastCab = train.position.z
     play(dt)
@@ -1791,6 +1942,13 @@ function adapt(med: number, p95: number, now: number) {
 function ready() {
   input('start').disabled = false
   el('startText').textContent = run ? 'CONTINUE' : 'PLAY'
+  // Arriving by train: straight back into the run, no title screen.
+  if (run && !benchmark) {
+    change('play')
+    document.documentElement.classList.remove('arriving')
+    return
+  }
+  document.documentElement.classList.remove('arriving')
   if (benchmark) {
     sound = false
     change('play')

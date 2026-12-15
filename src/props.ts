@@ -58,39 +58,64 @@ export const arsenal: Weapon[] = [
   },
   {
     name: 'ASHLAND', model: 'look-ashland', capacity: 30, delay: 0.116, power: 1.15, pellets: 1,
-    spread: 0.022, pierce: 0, reload: 1.6, unlock: 2, zoom: 17, color: 0xffc16a,
+    spread: 0.022, pierce: 0, reload: 1.6, unlock: 0, zoom: 17, color: 0xffc16a,
     sound: [1, 1], kick: 1, hold: long(), muzzle: [-0.05, 0.765],
     sight: { kind: 'dot', z: -0.133, r: 0.021 }, sleeve: true,
   },
   {
     name: 'UNION', model: 'look-union', capacity: 8, delay: 0.72, power: 1.05, pellets: 9,
-    spread: 0.075, pierce: 0, reload: 2.2, unlock: 3, zoom: 12, color: 0xffb559,
+    spread: 0.075, pierce: 0, reload: 2.2, unlock: 0, zoom: 12, color: 0xffb559,
     sound: [0.63, 1.15], kick: 2.4, hold: { x: 0.203, z: -0.34, aimY: 0.011, aimZ: 0.06 },
     muzzle: [-0.035, 0.8], sleeve: true,
   },
   {
     name: 'RIDGE', model: 'look-ridge', capacity: 10, delay: 0.3, power: 4, pellets: 1,
-    spread: 0.012, pierce: 1, reload: 1.9, unlock: 5, zoom: 26, color: 0xffba55,
+    spread: 0.012, pierce: 1, reload: 1.9, unlock: 0, zoom: 26, color: 0xffba55,
     sound: [0.78, 1.05], kick: 1.4, hold: long(0.04), muzzle: [-0.055, 0.85],
     sight: { kind: 'scope', z: 0.048, r: 0.015 }, sleeve: true,
   },
   {
     name: 'PULASKI', model: 'look-pulaski', capacity: 75, delay: 0.085, power: 1.3, pellets: 1,
-    spread: 0.045, pierce: 0, reload: 3.2, unlock: 7, zoom: 15, color: 0xffc16a,
+    spread: 0.045, pierce: 0, reload: 3.2, unlock: 0, zoom: 15, color: 0xffc16a,
     sound: [0.88, 1.1], kick: 0.95, hold: long(0.062), muzzle: [-0.052, 0.84],
     sight: { kind: 'dot', z: -0.105, r: 0.022 }, sleeve: true,
   },
   {
     name: 'HALSTED', model: 'look-halsted', capacity: 5, delay: 1.15, power: 14, pellets: 1,
-    spread: 0.06, pierce: 3, reload: 2.6, unlock: 9, zoom: 46, color: 0xffc47a,
+    spread: 0.06, pierce: 3, reload: 2.6, unlock: 0, zoom: 46, color: 0xffc47a,
     sound: [0.55, 1.3], kick: 3.2, hold: long(0.03), muzzle: [-0.058, 1.04],
     sight: { kind: 'scope', z: 0.068, r: 0.018 }, sleeve: true,
   },
   {
     name: 'ARCHER', model: 'look-archer', capacity: 6, delay: 0.7, power: 9, pellets: 1,
-    spread: 0.01, pierce: 0, shell: true, reload: 3, unlock: 11, zoom: 12, color: 0xffb066,
+    spread: 0.01, pierce: 0, shell: true, reload: 3, unlock: 0, zoom: 12, color: 0xffb066,
     sound: [0.45, 0.8], kick: 2, hold: long(0.06), muzzle: [-0.075, 0.52],
     sight: { kind: 'dot', z: -0.123, r: 0.022 }, sleeve: true,
+  },
+  // Variants on the same frames, tuned to hit and handle differently.
+  {
+    name: 'DAMEN', model: 'look3', capacity: 6, delay: 0.42, power: 5.5, pellets: 1,
+    spread: 0.009, pierce: 1, reload: 2, unlock: 0, zoom: 17, color: 0xffc070,
+    sound: [0.82, 1.25], kick: 2.3, hold: { x: 0.17, z: -0.58, aimY: -0.008, aimZ: 0.067 },
+    muzzle: [-0.066, 0.39], sleeve: false,
+  },
+  {
+    name: 'DIVISION', model: 'look-ashland', capacity: 20, delay: 0.16, power: 2.3, pellets: 1,
+    spread: 0.016, pierce: 1, reload: 1.8, unlock: 0, zoom: 19, color: 0xffbb60,
+    sound: [0.86, 1.15], kick: 1.45, hold: long(), muzzle: [-0.05, 0.765],
+    sight: { kind: 'dot', z: -0.133, r: 0.021 }, sleeve: true,
+  },
+  {
+    name: 'MILWAUKEE', model: 'look-union', capacity: 14, delay: 0.26, power: 0.95, pellets: 8,
+    spread: 0.088, pierce: 0, reload: 2.8, unlock: 0, zoom: 12, color: 0xffad50,
+    sound: [0.7, 1.2], kick: 2, hold: { x: 0.203, z: -0.34, aimY: 0.011, aimZ: 0.06 },
+    muzzle: [-0.035, 0.8], sleeve: true,
+  },
+  {
+    name: 'GRAND', model: 'look-pulaski', capacity: 150, delay: 0.058, power: 1.45, pellets: 1,
+    spread: 0.05, pierce: 1, reload: 4.4, unlock: 0, zoom: 14, color: 0xffb860,
+    sound: [0.74, 1.2], kick: 1.15, hold: long(0.062), muzzle: [-0.052, 0.84],
+    sight: { kind: 'dot', z: -0.105, r: 0.022 }, sleeve: true,
   },
 ]
 const light = { value: new T.Vector3(1, 1, 1) },
@@ -324,8 +349,13 @@ export const modelsReady = Promise.all([
   t.anisotropy = 8
   t.colorSpace = T.SRGBColorSpace
   paint.uniforms.atlas.value = t
+  // A part moves into its first gun's group; later users get a clone.
+  const found = new Map<string, T.Object3D>()
   const part = (name: string) => {
+    const had = found.get(name)
+    if (had) return had.clone()
     const m = (art.scene.getObjectByName(name) ?? kit.scene.getObjectByName(name))!
+    found.set(name, m)
     m.traverse((obj) => {
       if (obj instanceof T.Mesh) obj.material = finish
     })
