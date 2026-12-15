@@ -83,8 +83,11 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
     c=c*1.069-.023+glow*.108;
     if(optical)c+=texture2D(bloom,coord).rgb*(1.-c)*.42;
     float light=smoothstep(.09,.87,luma(c));
-    c+=mix(vec3(.001,.008,.015),vec3(.029,.024,.014),light);
-    c=mix(vec3(luma(c)),c,.975);
+    // Split tone shared with the daylight grade: cool teal in the tunnel
+    // shadows, warm cream on the lit tile, a little more colour overall.
+    c+=mix(vec3(-.006,.01,.024),vec3(.03,.022,.006),light);
+    c=mix(vec3(luma(c)),c,1.06);
+    c=mix(c,c*c*(3.-2.*c),.18);
     vec2 gate=coord*(1.-coord);
     c*=mix(.87,1.02,smoothstep(.0,.047,gate.x*gate.y));
     c+=vec3(.009,.005,.002)*smoothstep(.45,.85,luma(c));
@@ -123,8 +126,8 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       )
       const { width, height } = renderer.domElement
       frame.setSize(width, height)
-      shader.uniforms.optical.value = height > 600
-      if (height > 600) {
+      shader.uniforms.optical.value = height >= 480
+      if (height >= 480) {
         glow.setSize(Math.ceil(width / 5), Math.ceil(height / 5))
         veil.setSize(glow.width, glow.height)
       }
