@@ -8,7 +8,8 @@ import './style.css'
 import * as T from 'three'
 import { halo, rnd } from './art'
 import { buildTrain, train, openDoors } from './train'
-import { person, animate, crowd, idle } from './actors'
+import { person, animate, crowd } from './actors'
+import { survivor, pose } from './survivors'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
 import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboard, seat, fitted } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
@@ -231,9 +232,7 @@ el('station').onclick = () => {
 }
 el('close').onclick = () => dialog('')
 const survivors = level.survivors.map(([x, y, z], i) => {
-  const g = person(i + 4)
-  if (import.meta.env.DEV && g.userData.enemy)
-    throw new Error('Invalid survivor model')
+  const g = survivor(i)
   scene.add(g)
   g.position.set(x, y, z)
   g.rotation.y = Math.PI
@@ -270,7 +269,6 @@ const pool = Array.from({ length: 20 }, (_, i) => {
 const updateCrowd = crowd(scene, [
   ...pool.map((e) => e.g),
   ...extras,
-  ...survivors.map((s) => s.g),
 ])
 const pieces = new T.InstancedMesh(
   new T.IcosahedronGeometry(0.69),
@@ -1456,7 +1454,6 @@ function play(dt: number) {
       (e) =>
         e.hp > 0 && e.g.visible && e.g.position.distanceTo(s.g.position) < 4.5,
     )
-    idle(s.g, time + i * 3, Math.max(s.fear, threat ? 0.76 : 0.03))
     const attention =
       pool.find(
         (e) =>
@@ -1474,7 +1471,7 @@ function play(dt: number) {
       5,
       dt,
     )
-    s.g.children[0].children[1].rotation.y += 0.33 * look
+    pose(s.g, time + i * 3, Math.max(s.fear, threat ? 0.76 : 0.03), 0.6 * look)
   }
   switchTime = Math.max(0, switchTime - dt)
   const pace =

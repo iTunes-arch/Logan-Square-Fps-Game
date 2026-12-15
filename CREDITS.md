@@ -35,3 +35,11 @@ affiliated with or endorsed by the CTA.
 See `tools/california/README.md` and `tools/western/README.md` for the
 map data, survey references and procedural textures behind the elevated
 stations.
+
+## Survivors
+
+The survivors (`src/survivors.glb`) are built from the MakeHuman base mesh,
+default skeleton and skin weights, macro shape targets and low-poly eyes,
+released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/) by the
+MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier). See
+`tools/survivors/README.md`.
