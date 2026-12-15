@@ -1,6 +1,6 @@
 import { pack, updateKit } from './depot'
 import { stationSound } from './ambience'
-import { setBounce, modelsReady, guns, arsenal, frag } from './props'
+import { setBounce, lightHands, modelsReady, guns, arsenal, frag } from './props'
 import { explosives, type Blast } from './explosives'
 import { makeGates } from './gates'
 import { portraits, terrain } from './people'
@@ -67,6 +67,7 @@ if (level.far) {
   cam.updateProjectionMatrix()
 }
 hands.add(...guns.map((b) => b.g))
+lightHands(hands, render)
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 let scale = 1,
@@ -1508,7 +1509,7 @@ function play(dt: number) {
     )
   })
   level.handLight(player.x, player.y, player.z, handBase, handTilt)
-  setBounce(handBase, kick, yaw, aim, handTilt.x, handTilt.y)
+  setBounce(handBase, kick, yaw, aim, handTilt.x, handTilt.y, pitch)
   flash.visible = kick > 0.62
   flash.position
     .copy(guns[weapon].g.position)

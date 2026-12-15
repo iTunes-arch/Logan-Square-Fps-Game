@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { halo } from './art'
 import file from './heritage.glb?url'
 import surface from './heritage.webp'
@@ -102,6 +103,7 @@ export function setBounce(
   aim: number,
   tx = 0,
   tz = 0,
+  pitch = 0,
 ) {
   paint.uniforms.focus.value = aim
   light.value.set(
@@ -112,6 +114,18 @@ export function setBounce(
   sky.value
     .set(0.56 * Math.sin(yaw + 0.6) + tx, 1, 0.54 * Math.cos(yaw) + tz)
     .normalize()
+  if (handsScene) {
+    const lum = (light.value.x + light.value.y + light.value.z) / 3
+    // The guns sit in view space; turn the environment with the camera.
+    // (three applies the inverse of this rotation to the lookup vector.)
+    handsScene.environmentRotation.set(-pitch, -yaw, 0, 'YXZ')
+    handsScene.environmentIntensity = 0.75 * lum
+    key.color.setRGB(light.value.x, light.value.y, light.value.z)
+    key.intensity = 2.2
+    key.position.copy(sky.value).multiplyScalar(2)
+    key.position.x -= 0.8
+    fillLight.intensity = 0.3 * lum
+  }
 }
 const paint = new T.ShaderMaterial({
   vertexColors: true,
@@ -182,6 +196,99 @@ const paint = new T.ShaderMaterial({
   #include <colorspace_fragment>
  }`,
 })
+// Physically based finish for the viewmodels: each finish id becomes a
+// metal, polymer, wood or cloth response with the atlas grain as albedo and
+// roughness wear, lit by a neutral studio environment and a key light, both
+// scaled and tinted by the station light at the player (an open-sky map
+// turned everything blue under the canopies). The vertex green channel stays the baked occlusion.
+function finishMaterial(scoped: boolean) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.atlas = paint.uniforms.atlas
+    sh.uniforms.focus = paint.uniforms.focus
+    sh.uniforms.optic = { value: scoped ? 1 : 0 }
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float focus,optic;varying vec3 vAt;varying vec3 vN0;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vAt=position;vN0=normal;
+        // Compress the apparent depth of optical glass as the camera moves in.
+        transformed.z+=optic*focus*.85*smoothstep(-.079,-.044,position.y)*max(0.,-position.z-.048);`,
+      )
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D atlas;varying vec3 vAt;varying vec3 vN0;
+        float fid;float fao;vec3 ftex;
+        vec3 grain(vec2 uv,vec2 tile){
+          vec2 p=abs(fract(uv*.5)*2.-1.);
+          return texture2D(atlas,tile+vec2(.012)+.476*p).rgb;
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `fid=floor(vColor.r*10.+.5);
+        fao=pow(clamp(vColor.g,.12,1.),1.6);
+        {
+          vec2 tile=fid<.5?vec2(0,.5):fid==2.?vec2(0):fid==3.?vec2(.5,0):vec2(.5,.5);
+          vec3 q=vAt*(fid==0.?2.1:fid==3.?4.6:3.7);
+          vec3 n0=normalize(vN0);
+          vec3 w=pow(abs(n0),vec3(4.));
+          ftex=(grain(vec2(q.z,q.y+.3*q.x),tile)*w.x+grain(vec2(q.z,q.x),tile)*w.y+grain(q.xy,tile)*w.z)/max(.01,w.x+w.y+w.z);
+        }
+        vec3 fb=ftex;
+        if(fid==0.)fb*=vec3(1.35,1.56,1.55);
+        if(fid==1.)fb=vec3(.055,.06,.068)*(.7+ftex.g*2.);
+        if(fid==2.)fb*=vec3(.64,.68,.72);
+        if(fid==3.)fb*=vec3(.57,.66,.68);
+        if(fid==4.)fb=vec3(.8,.58,.26)*(.75+ftex.g);
+        if(fid==5.)fb=vec3(.032,.033,.035)*(.8+ftex.g*1.5);
+        if(fid==6.)fb=vec3(.62,.63,.64)*(.85+ftex.g*.6);
+        if(fid==7.)fb=vec3(.83,.81,.63);
+        if(fid==8.)fb*=vec3(2.35,1.95,1.42);
+        if(fid==9.)fb*=vec3(1.25,1.42,.98);
+        diffuseColor.rgb=min(fb,vec3(.92));`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float wear=clamp(ftex.g*3.,0.,1.);
+        float roughnessFactor=fid==0.?.62:fid==1.?.34-.12*wear:fid==2.?.7:fid==3.?.86:fid==4.?.3:fid==5.?.5-.14*wear
+          :fid==6.?.22:fid==7.?.45:fid==8.?.58:.62;`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        'float metalnessFactor=fid==1.||fid==4.||fid==6.?1.:0.;',
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        `reflectedLight.indirectDiffuse*=fao;
+        reflectedLight.indirectSpecular*=mix(fao,1.,.35);
+        reflectedLight.directDiffuse*=mix(fao,1.,.5);`,
+      )
+  }
+  m.customProgramCacheKey = () => (scoped ? 'gun-finish-scoped' : 'gun-finish')
+  return m
+}
+const finish = finishMaterial(false),
+  finishScoped = finishMaterial(true)
+const key = new T.DirectionalLight(0xffffff, 1),
+  fillLight = new T.HemisphereLight(0xffffff, 0x50463c, 0.25)
+let studio: T.Texture | undefined
+// Light the first-person scene; setBounce keeps it in step every frame.
+export function lightHands(hands: T.Scene, renderer: T.WebGLRenderer) {
+  const pmrem = new T.PMREMGenerator(renderer)
+  studio = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  pmrem.dispose()
+  hands.environment = studio
+  hands.add(key, key.target, fillLight)
+  handsScene = hands
+}
+let handsScene: T.Scene | undefined
 export const guns = arsenal.map(() => ({ g: new T.Group(), pump: undefined as T.Object3D | undefined }))
 /** Thrown frag grenade model (centred), ready once the models load. */
 export const frag = new T.Group()
@@ -197,7 +304,7 @@ export const modelsReady = Promise.all([
   const part = (name: string) => {
     const m = (art.scene.getObjectByName(name) ?? kit.scene.getObjectByName(name))!
     m.traverse((obj) => {
-      if (obj instanceof T.Mesh) obj.material = paint
+      if (obj instanceof T.Mesh) obj.material = finish
     })
     return m
   }
@@ -209,10 +316,8 @@ export const modelsReady = Promise.all([
     const view = part(spec.model)
     const scoped = spec.sight?.kind === 'scope'
     if (scoped) {
-      const glassPaint = paint.clone()
-      glassPaint.uniforms = { ...paint.uniforms, optic: { value: 1 } }
       view.traverse((obj) => {
-        if (obj instanceof T.Mesh) obj.material = glassPaint
+        if (obj instanceof T.Mesh) obj.material = finishScoped
       })
     }
     g.add(view)
