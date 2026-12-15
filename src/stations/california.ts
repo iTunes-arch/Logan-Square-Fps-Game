@@ -367,7 +367,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
     treeSpots as [number, number, number, number][],
     skylineFrame,
   )
-  const pipeline = daylight(render)
+  const pipeline = daylight(render, SUN)
   const walls: T.Box3[] = []
   const props: Breakable[] = []
   const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>

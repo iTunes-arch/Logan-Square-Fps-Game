@@ -307,6 +307,16 @@ const keys = new Set<string>(),
   ray = new T.Ray(),
   point = v()
 let lastFoot = 0
+// Movement feel: momentum on the ground (less in the air), a lean into
+// strafes, wider view when sprinting, view recoil that springs back and
+// weapon lag behind fast turns.
+const vel = new T.Vector2()
+let roll = 0,
+  sprintFov = 0,
+  recoil = 0,
+  recoilYaw = 0,
+  turn = 0,
+  lastYaw = 0
 let yaw = 0,
   pitch = 0,
   time = 0,
@@ -405,6 +415,7 @@ function spawn() {
     const brute = (w >= 4 || l >= 1) && i % (last ? 5 : 6) === 5 - (last ? 1 : 0)
     const runner = (w >= 3 || l >= 1) && i % 4 === 2
     e.kind = brute ? 2 : runner ? 1 : 0
+    e.g.userData.kind = e.kind
     const size = [1, 0.95, 1.17][e.kind]
     e.g.scale.set(size, size * (0.93 + rnd() * 0.13), size)
     e.g.children[5].visible = e.g.children[6].visible = true
@@ -417,6 +428,8 @@ function reset() {
   walker.gate = -1
   gates.reset()
   vy = landing = 0
+  vel.set(0, 0)
+  recoil = recoilYaw = roll = turn = 0
   onFloor = true
   hp = 100
   kills = 0
@@ -661,9 +674,21 @@ function walk(dt: number) {
   const vec = v(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW'))
     .normalize()
     .applyAxisAngle(v(0, 1, 0), yaw)
-  const dist = dt * (keys.has('ShiftLeft') ? 6.45 : 4.21) * (1 - 0.51 * aim)
-  if (!blocked(player.x + vec.x * dist, player.z)) player.x += vec.x * dist
-  if (!blocked(player.x, player.z + vec.z * dist)) player.z += vec.z * dist
+  const sprinting = keys.has('ShiftLeft') && axis('KeyS', 'KeyW') < 0
+  const speed = (sprinting ? 6.45 : 4.21) * (1 - 0.51 * aim)
+  // Quick to start, a little slower to stop, little steering in the air.
+  const want = vec.length() > 0
+  const rate = onFloor ? (want ? 13 : 10) : 2.2
+  const k = 1 - Math.exp(-rate * dt)
+  vel.x += (vec.x * speed - vel.x) * k
+  vel.y += (vec.z * speed - vel.y) * k
+  const dx = vel.x * dt,
+    dz = vel.y * dt
+  if (!blocked(player.x + dx, player.z)) player.x += dx
+  else vel.x = 0
+  if (!blocked(player.x, player.z + dz)) player.z += dz
+  else vel.y = 0
+  const dist = Math.hypot(dx, dz)
   const ground = footprint(player.x, player.z)
   if (onFloor && player.y - ground > 0.24) onFloor = false
   if (!onFloor) {
@@ -683,7 +708,7 @@ function walk(dt: number) {
   }
   if (onFloor) {
     player.y = ground
-    move += vec.length() * dist * 2.75
+    move += dist * 2.75
   }
   landing *= Math.exp(-12 * dt)
   if (Math.floor(move / Math.PI) !== lastFoot) {
@@ -693,8 +718,13 @@ function walk(dt: number) {
     if (level.slope(player.x, player.z, player.y))
       fx(127, 74, 0.24, 0.056, false, 0.032)
   }
+  // Bob grows with speed: a side sway every stride, a dip every step.
+  const pace = Math.min(1, Math.hypot(vel.x, vel.y) / 6.45)
+  const sideways = Math.cos(yaw) * vel.x - Math.sin(yaw) * vel.y
   cam.position.copy(player)
-  cam.position.y += 1.59 + Math.sin(move) * 0.03 - landing
+  cam.position.y += 1.59 + Math.sin(move) * (0.012 + 0.03 * pace) * (1 - 0.7 * aim) - landing
+  cam.position.x += Math.cos(yaw) * Math.sin(move / 2) * 0.018 * pace * (1 - aim)
+  cam.position.z -= Math.sin(yaw) * Math.sin(move / 2) * 0.018 * pace * (1 - aim)
   if (
     Math.abs(player.x - gate.x) < 2.25 &&
     Math.abs(player.z - gateZ) < 1.1 &&
@@ -704,8 +734,19 @@ function walk(dt: number) {
       gate.y + 1.9 + Math.max(0, Math.abs(player.z - gateZ) - 0.58) * 1.8
     cam.position.y = Math.min(cam.position.y, clear)
   }
-  cam.rotation.set(pitch + kick * 0.011, yaw, 0, 'YXZ')
-  cam.fov = 68 - arsenal[weapon].zoom * aim
+  roll = T.MathUtils.lerp(roll, -sideways * 0.0055 * (1 - 0.6 * aim), 1 - Math.exp(-8 * dt))
+  sprintFov = T.MathUtils.lerp(sprintFov, sprinting && pace > 0.75 ? 5 : 0, 1 - Math.exp(-5 * dt))
+  recoil *= Math.exp(-11 * dt)
+  recoilYaw *= Math.exp(-11 * dt)
+  turn = T.MathUtils.lerp(turn, (yaw - lastYaw) / Math.max(dt, 1e-3), 1 - Math.exp(-14 * dt))
+  lastYaw = yaw
+  cam.rotation.set(
+    pitch + kick * 0.011 + recoil - landing * 0.28,
+    yaw + recoilYaw,
+    roll + Math.sin(move / 2) * 0.004 * pace,
+    'YXZ',
+  )
+  cam.fov = 68 + sprintFov - arsenal[weapon].zoom * aim
   cam.updateProjectionMatrix()
 }
 function shoot() {
@@ -717,6 +758,11 @@ function shoot() {
   shot = arsenal[weapon].delay
   flash.material.color.setHex(arsenal[weapon].color)
   kick = 1
+  // View kick that springs back, plus a little climb that stays.
+  const punch = (0.012 + 0.006 * arsenal[weapon].power) * (1 - 0.45 * aim)
+  recoil += punch
+  recoilYaw += (rnd() - 0.5) * punch * 0.6
+  pitch = Math.min(1.36, pitch + punch * 0.18)
   const soundProfile = [1, 0.78, 0.63, 1.34][weapon]
   fx(170 * soundProfile, 34, 0.28, 0.37)
   fx(6400 * soundProfile, 320, 0.245 / soundProfile, 0.49, true)
@@ -1173,9 +1219,12 @@ function play(dt: number) {
         (i === 1 ? 0.064 : 0.067) * aim +
         0.027 * kick,
     )
+    // Lag behind fast turns (turn is the view's yaw rate).
+    const lag = T.MathUtils.clamp(turn, -6, 6) * (1 - 0.7 * aim)
+    g.position.x += lag * 0.0045
     g.rotation.set(
       0.052 * kick + 0.075 * dip,
-      (0.188 + 0.13 * stride) * waist + 0.34 * dip,
+      (0.188 + 0.13 * stride) * waist + 0.34 * dip + lag * 0.012,
       -0.48 * dip +
         (0.035 - 0.155 * stride) * waist +
         0.008 * waist * Math.sin(move / 2),

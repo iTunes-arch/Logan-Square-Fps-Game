@@ -6,7 +6,10 @@ import type { Pipeline } from '../level'
 // (multisampled on larger frames), bright areas spread into a quarter-size
 // bloom, and one composite pass applies exposure, the AgX filmic curve, a
 // daylight grade, vignette and FXAA when multisampling is off.
-export function daylight(renderer: T.WebGLRenderer): Pipeline & {
+export function daylight(
+  renderer: T.WebGLRenderer,
+  sunDir?: T.Vector3,
+): Pipeline & {
   exposure: { value: number }
 } {
   const frame = new T.WebGLRenderTarget(1, 1, {
@@ -21,7 +24,40 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
       depthBuffer: false,
     })
   const glowA = half(),
-    glowB = half()
+    glowB = half(),
+    shaftTarget = half()
+  // Sun shafts: at quarter size, march from each pixel toward the sun's
+  // place on screen and gather the open sky the ray passes; everything that
+  // blocks the sky (viaduct ties, canopy, columns) leaves a dark streak.
+  const sunUV = new T.Vector2(),
+    shaftGain = { value: 0 }
+  const shaftShader = new T.ShaderMaterial({
+    uniforms: {
+      image: { value: frame.texture },
+      depth: { value: frame.depthTexture },
+      sun: { value: sunUV },
+      aspect: { value: 1 },
+    },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader:
+      'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D image,depth;uniform vec2 sun;uniform float aspect;varying vec2 p;
+    void main(){
+      vec2 dir=(sun-p)/22.*.85;
+      vec2 uv=p+dir*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+      vec3 sum=vec3(0.);float fall=1.;
+      for(int i=0;i<22;i++){
+        float sky=step(.99999,texture2D(depth,uv).x);
+        vec2 off=(uv-sun)*vec2(aspect,1.);
+        float near=exp(-dot(off,off)*5.);
+        sum+=min(texture2D(image,uv).rgb,vec3(6.))*sky*near*fall;
+        fall*=.95;uv+=dir;
+      }
+      gl_FragColor=vec4(sum/22.,1.);
+    }`,
+  })
+  const shafts = new FullScreenQuad(shaftShader)
   const blurShader = new T.ShaderMaterial({
     uniforms: {
       source: { value: null as T.Texture | null },
@@ -59,11 +95,13 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
       clip: { value: new T.Vector2(0.04, 165) },
       pixel: { value: pixel },
       ink: { value: 0.6 },
+      shafts: { value: shaftTarget.texture },
+      shaftGain,
     },
     vertexShader:
       'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `varying vec2 coord;
-    uniform sampler2D image,bloom,depth;uniform float exposure,time,ink;uniform vec2 clip,pixel;
+    uniform sampler2D image,bloom,depth,shafts;uniform float exposure,time,ink,shaftGain;uniform vec2 clip,pixel;
     float eye(vec2 uv){
       float z=texture2D(depth,uv).x*2.-1.;
       return 2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x));
@@ -98,15 +136,17 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     }
     vec3 grade(vec3 c){
       float l=dot(c,vec3(.2126,.7152,.0722));
-      // Gentle S-curve, cool shadows and warm highlights, a touch more colour.
-      c=mix(vec3(l),c,1.12);
-      c+=mix(vec3(-.004,.002,.012),vec3(.012,.005,-.01),smoothstep(.15,.85,l));
-      c=c*c*(3.-2.*c)*.28+c*.72;
+      // Stylised split tone: teal-blue shadows, cream highlights, richer
+      // mid colour, and an S-curve with clean whites.
+      c=mix(vec3(l),c,1.16);
+      c+=mix(vec3(-.012,.004,.026),vec3(.018,.009,-.014),smoothstep(.12,.8,l));
+      c=c*c*(3.-2.*c)*.32+c*.68;
       return c;
     }
     vec3 shade(vec2 uv){
       vec3 hdr=texture2D(image,uv).rgb*exposure;
       hdr+=texture2D(bloom,uv).rgb*.07;
+      hdr+=texture2D(shafts,uv).rgb*vec3(1.,.82,.6)*shaftGain;
       return grade(agx(hdr));
     }
     float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
@@ -178,9 +218,18 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
     },
     shade(camera: T.PerspectiveCamera) {
       composite.uniforms.clip.value.set(camera.near, camera.far)
+      shaftGain.value = 0
+      if (!sunDir || !bloomOn) return
+      // Strongest looking toward the sun, gone when it is behind.
+      const ahead = camera.getWorldDirection(new T.Vector3()).dot(sunDir)
+      if (ahead < 0.05) return
+      const at = camera.position.clone().addScaledVector(sunDir, 500).project(camera)
+      sunUV.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5)
+      shaftShader.uniforms.aspect.value = camera.aspect
+      shaftGain.value = 0.55 * T.MathUtils.smoothstep(ahead, 0.05, 0.6)
     },
     compositeCalls() {
-      return (bloomOn ? 3 : 1) + (fxaaOn ? 1 : 0)
+      return (bloomOn ? 3 : 1) + (fxaaOn ? 1 : 0) + (shaftGain.value > 0 ? 1 : 0)
     },
     finish() {
       const u = blurShader.uniforms
@@ -198,6 +247,12 @@ export function daylight(renderer: T.WebGLRenderer): Pipeline & {
       } else {
         renderer.setRenderTarget(glowB)
         renderer.clear()
+      }
+      if (shaftGain.value > 0) {
+        if (shaftTarget.width !== glowA.width || shaftTarget.height !== glowA.height)
+          shaftTarget.setSize(glowA.width, glowA.height)
+        renderer.setRenderTarget(shaftTarget)
+        shafts.render(renderer)
       }
       if (fxaaOn) {
         renderer.setRenderTarget(ldr)

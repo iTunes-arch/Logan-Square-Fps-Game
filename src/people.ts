@@ -239,20 +239,35 @@ export function animate(g: T.Group, phase: number, strike = 0) {
     -0.17 * sway + 0.075 * Math.sin(0.7 * phase),
     (style % 2 ? -0.13 : 0.129) + 0.055 * step,
   )
+  // Gait by kind (userData.kind): runners lean in, take longer strides and
+  // pump their arms; brutes stomp, wide and heavy, with a rolling torso.
+  const kind = g.userData.kind ?? 0
+  const run = kind === 1 ? 1 : 0,
+    heavy = kind === 2 ? 1 : 0
+  torso.rotation.x += 0.3 * run + 0.12 * heavy
+  torso.rotation.z *= 1 + 0.9 * heavy
+  torso.rotation.y *= 1 + 0.6 * heavy - 0.4 * run
+  skull.rotation.x -= 0.24 * run + 0.08 * heavy
   // Two-link inverse kinematics with a grounded stance phase. Feet advance
   // on alternate half cycles, flexing the knee on the uphill swing.
   const stride = g.userData.stride ?? 1
   const climb = rise !== 0
   const sink = (climb ? 0.112 : 0.054) + strike * 0.054
   const hip =
-    0.884 - sink - 0.021 * Math.cos(2 * phase) * stride - 0.022 * limp * step
+    0.884 -
+    sink -
+    (0.021 + 0.03 * heavy + 0.012 * run) * Math.cos(2 * phase) * stride -
+    0.022 * limp * step -
+    0.04 * run -
+    0.02 * heavy
   torso.position.y = hip
   for (const [i, leg] of [l, r].entries()) {
     const side = i ? 1 : -1
     const swing = Math.max(0, step * side)
-    const reach = (climb ? 0.248 : 0.318) * (1 - (i ? limp : 0.0)) * stride
+    const reach =
+      (climb ? 0.248 : 0.318) * (1 - (i ? limp : 0.0)) * stride * (1 + 0.28 * run - 0.1 * heavy)
     const forward = -side * reach * sway + (1 - stride) * side * 0.141
-    const lift = (climb ? 0.165 : 0.091) * swing * swing * stride
+    const lift = (climb ? 0.165 : 0.091) * swing * swing * stride * (1 + 0.7 * run + 0.25 * heavy)
     const target = Math.min(
       0.878,
       Math.max(0.4, hip - lift - 0.98 * rise * forward),
@@ -272,7 +287,7 @@ export function animate(g: T.Group, phase: number, strike = 0) {
       -Math.atan2(forward, target) -
         Math.atan2(shin * Math.sin(bend), thigh + shin * Math.cos(bend)),
       side * 0.082,
-      side * (0.043 + 0.084 * (1 - stride)),
+      side * (0.043 + 0.084 * (1 - stride) + 0.07 * heavy),
     )
     leg.children[1].rotation.x = bend
   }
@@ -296,6 +311,17 @@ export function animate(g: T.Group, phase: number, strike = 0) {
     arm.children[1].rotation.x =
       -0.43 - 0.239 * Math.sin(phase + sign) - 0.17 * limp
     arm.children[1].rotation.z = 0.16 * sign * Math.cos(phase * 0.75)
+    if (run) {
+      // Sprinting arms: bent at the elbow, swinging opposite the legs.
+      arm.rotation.x = -0.35 + sign * sway * 0.95 - strike * 0.9
+      arm.rotation.z = sign * 0.2
+      arm.children[1].rotation.x = -1.35 - 0.2 * Math.sin(phase)
+    } else if (heavy) {
+      // Brutes reach ahead, arms swinging slow and loose from the shoulder.
+      arm.rotation.x = -0.95 + sign * sway * 0.18 - strike * 1.2
+      arm.rotation.z = sign * (0.3 + 0.08 * step)
+      arm.children[1].rotation.x = -0.25 - 0.15 * Math.sin(phase * 0.5 + sign)
+    }
   }
 }
 export function idle(g: T.Group, t: number, fear = 0) {
