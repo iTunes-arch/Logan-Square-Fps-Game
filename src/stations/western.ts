@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Breakable, Station } from '../level'
 import { stops } from '../train'
 import { AFTERNOON, daylight, sky } from './daylight'
-import { byName, daylightTrain, inset, inside, loadModel, materials, sunlight, wallHit, type Spec } from './elevated'
+import { byName, daylightTrain, dropTriangles, inset, inside, loadModel, materials, sunlight, wallHit, type Spec } from './elevated'
 import { BUMPY, SPECS } from './cta'
 import stationURL from '../assets/western/western.glb?url'
 import treeSpots from '../assets/western/trees.json'
@@ -134,7 +134,9 @@ const WESTERN: Record<string, Spec> = {
   decotrim: glazed('decotrim', 1, 0.32),
   flutes: glazed('flutes', 0.5, 0.34),
   granite: glazed('granite', 2, 0.18),
-  letters: glazed('letters', 1, 0.3),
+  // The lettering faces in western.glb run u right to left; a negative
+  // repeat reads them the right way round (see letters in station.py).
+  letters: glazed('letters', [-1, 1], 0.3),
   blade: { set: 'blade', tile: 1, rough: 0.35, glow: 0.25 },
   bronze: { set: 'brushed', tile: 1, color: 0x7a5a3c, rough: 0.35, metal: 1 },
   brass: { set: 'brushed', tile: 1, color: 0xd2b06a, rough: 0.25, metal: 1 },
@@ -256,8 +258,27 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
     g.translate(5.775, FLOOR + 0.93, z)
     scenery.add(new T.Mesh(g, vendMat))
   }
-  const ready = loadModel(stationURL, mats, scenery, props, (tag) =>
-    tag.startsWith('prop-pane') || tag.startsWith('prop-wind') ? 1 : tag.startsWith('prop-bin') ? 3 : 2,
+  // The first bake ran the hall's wainscot straight across the inside of
+  // the open portal; take those strips out where they cross it. (Fixed in
+  // station.py for the next bake, after which nothing matches here.)
+  const strip = (p: T.Vector3) => {
+    const d = depth(p.x, p.z)
+    return d > 0.4 && d < 0.5 && p.y < 2.7
+  }
+  const ready = loadModel(
+    stationURL,
+    mats,
+    scenery,
+    props,
+    (tag) => (tag.startsWith('prop-pane') || tag.startsWith('prop-wind') ? 1 : tag.startsWith('prop-bin') ? 3 : 2),
+    (g, name) => {
+      if (name !== 'deco' && name !== 'granite' && name !== 'decostone') return
+      dropTriangles(g, (a, b, c) => {
+        if (!strip(a) || !strip(b) || !strip(c)) return false
+        const ts = [a, b, c].map((p) => along(p.x, p.z))
+        return Math.min(...ts) < PORTAL[1] + 0.3 && Math.max(...ts) > PORTAL[0] - 0.3
+      })
+    },
   )
 
   const v = (x: number, y: number, z: number, out: T.Vector3) => out.set(x, y, z)
@@ -288,7 +309,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
       return 'metal'
     },
     gate: GATE,
-    train: { x: -1.9, y: DECK, stop: 12, title: 10.2, approach: 70.7 },
+    train: { x: -1.9, y: DECK, stop: 0, title: -1.8, approach: 70.7 },
     survivors: [
       [7.4, FLOOR, 32.8],
       [9.6, FLOOR, 32.2],
@@ -363,7 +384,8 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
       if (!inHouse(p.x, p.z)) {
         const t = along(p.x, p.z),
           d = depth(p.x, p.z)
-        if (d > -1.0 && t > PORTAL[0] && t < PORTAL[1]) return v(INSIDE.x, FLOOR, INSIDE.z, out)
+        // Within reach of the doorway: straight in (OUTSIDE is at d = -1.25).
+        if (d > -1.7 && t > PORTAL[0] - 0.3 && t < PORTAL[1] + 0.3) return v(INSIDE.x, FLOOR, INSIDE.z, out)
         if (p.x < -1.5 && p.z > 23.4) return v(-1, 0, 24.3, out)
         return v(OUTSIDE.x, 0, OUTSIDE.z, out)
       }

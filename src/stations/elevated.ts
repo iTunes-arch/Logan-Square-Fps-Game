@@ -221,6 +221,8 @@ export function loadModel(
   scenery: T.Group,
   props: Breakable[],
   hp: (tag: string) => number,
+  // Optional fix-up of a piece's world-space geometry (by material name).
+  trim?: (geometry: T.BufferGeometry, name: string) => void,
 ) {
   return new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
@@ -243,6 +245,7 @@ export function loadModel(
         m.receiveShadow = true
         m.updateMatrixWorld(true)
         m.geometry.applyMatrix4(m.matrixWorld)
+        trim?.(m.geometry, name)
         m.position.set(0, 0, 0)
         m.rotation.set(0, 0, 0)
         m.scale.set(1, 1, 1)
@@ -450,4 +453,26 @@ export function wallHit(
     if (n.dot(d) > 0) n.negate()
   }
   return best
+}
+
+// Drop the triangles for which drop(a, b, c) is true (world positions).
+export function dropTriangles(g: T.BufferGeometry, drop: (a: T.Vector3, b: T.Vector3, c: T.Vector3) => boolean) {
+  const pos = g.getAttribute('position')
+  const index = g.index
+  const count = index ? index.count : pos.count
+  const keep: number[] = []
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3()
+  const at = (i: number) => (index ? index.getX(i) : i)
+  for (let i = 0; i < count; i += 3) {
+    const i0 = at(i),
+      i1 = at(i + 1),
+      i2 = at(i + 2)
+    a.fromBufferAttribute(pos, i0)
+    b.fromBufferAttribute(pos, i1)
+    c.fromBufferAttribute(pos, i2)
+    if (!drop(a, b, c)) keep.push(i0, i1, i2)
+  }
+  if (keep.length < count) g.setIndex(keep)
 }

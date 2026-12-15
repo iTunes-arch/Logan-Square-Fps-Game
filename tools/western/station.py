@@ -646,6 +646,9 @@ def frieze(k, A, f, n, L, y0, y1):
            uv=[(0, 0.64), (L / 2.4, 0.64), (L / 2.4, 1.0), (0, 1.0)])
 
 
+# Note: the 'letters' faces below come out with u running right to left
+# as seen from outside; western.ts mirrors the texture (tile [-1, 1]).
+# Flip both together if these UVs are ever corrected.
 def pylons(k):
     """Fluted piers between the bays of the two terra-cotta fronts, rising
     past the parapet in stepped tops: the Deco skyline of the house."""
@@ -763,10 +766,22 @@ def interior(k, inner):
     room = cal.inset(HOUSE, 0.44)
     # Floor, glazed tile wainscot, plaster above with a frieze.
     k.prism('terrazzo', room, FLOOR - 0.03, FLOOR, top=True)
-    for a, b in zip(room, room[1:] + room[:1]):
-        cal.wall_strip(k, 'deco', a, b, FLOOR, 2.4, 0.02, -1)
-        cal.wall_strip(k, 'granite', a, b, FLOOR, 0.18, 0.04, -1)
-        cal.wall_strip(k, 'decostone', a, b, 2.4, 2.55, 0.05, -1)
+    # The wainscot stops either side of the open portal (edge 4).
+    A4, f4, n4, L4, _ = edge_frame(HOUSE[4], HOUSE[0])
+    for i, (a, b) in enumerate(zip(room, room[1:] + room[:1])):
+        runs = [(a, b)]
+        if i == 4:
+            P, Q = V((a[0], 0, a[1])), V((b[0], 0, b[1]))
+            L = (Q - P).length
+            def at(t):
+                u = (A4 + f4 * t - P).dot((Q - P) / L)
+                p = P + (Q - P) * (u / L)
+                return (p.x, p.z)
+            runs = [(a, at(1.4)), (at(4.8), b)]
+        for a, b in runs:
+            cal.wall_strip(k, 'deco', a, b, FLOOR, 2.4, 0.02, -1)
+            cal.wall_strip(k, 'granite', a, b, FLOOR, 0.18, 0.04, -1)
+            cal.wall_strip(k, 'decostone', a, b, 2.4, 2.55, 0.05, -1)
         cal.wall_strip(k, 'decostone', a, b, HALL_H - 0.5, HALL_H - 0.35, 0.08, -1)
     # Coffered ceiling: beams on a 1.8 m grid clipped to the room.
     k.prism('plaster', room, HALL_H + 0.3, HALL_H + 0.301, top=False, bottom=True)
