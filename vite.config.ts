@@ -10,7 +10,11 @@ export default defineConfig({
       manifest: {
         name: 'Logan Square',
         short_name: 'Logan Square',
-        display: 'standalone',
+        display: 'fullscreen',
+        display_override: ['fullscreen', 'standalone'],
+        orientation: 'landscape',
+        start_url: '/Logan-Square-Fps-Game/',
+        scope: '/Logan-Square-Fps-Game/',
         theme_color: '#162436',
         background_color: '#162436',
         icons: [192, 512].map((size) => ({

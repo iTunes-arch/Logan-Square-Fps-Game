@@ -2,7 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Logan Square" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#08131e" />
     <link rel="icon" href="/icon-192.png" />
     <title>Logan Square · Last Train</title>
@@ -23,6 +31,10 @@
       <div id="hurt"></div>
     </section>
     <div id="fade"></div>
+    <div id="rotate">
+      <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 14a9 9 0 0 0 7 7M21 10a9 9 0 0 0-7-7" /></svg>
+      ROTATE TO LANDSCAPE
+    </div>
     <main id="menu">
       <header>
         <nav>
@@ -116,6 +128,11 @@
             <dt>Pause</dt>
             <dd>Esc / P</dd>
           </dl>
+          <p>
+            On a phone or tablet: drag the left thumb to move (push past the
+            ring to run), drag the right side to look, and use the buttons by
+            your right thumb. Add it to your Home Screen to play full screen.
+          </p>
           <p>
             Stop each trainload before they reach the three survivors upstairs.
             Walk through the rotating gates to reach them.

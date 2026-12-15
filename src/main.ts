@@ -12,6 +12,7 @@ import { chosenStation, stationIds, stationNames, type Station } from './level'
 import { WAVES_PER_STOP, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
 import { acoustics, type Acoustics } from './acoustics'
+import { touchControls } from './touch'
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -472,9 +473,20 @@ function reset() {
 function fade(a: number) {
   el('fade').style.opacity = String(a)
 }
+const pad = benchmark
+  ? undefined
+  : touchControls({
+      look,
+      jump: () => mode === 'play' && jump(),
+      dash: () => mode === 'play' && trySlide(),
+      reload: () => mode === 'play' && refill(),
+      cycle: () => mode === 'play' && pick((weapon + 1) % arsenal.length),
+      pause: () => mode === 'play' && change('pause'),
+    })
 function release() {
   keys.clear()
   fire = right = false
+  pad?.release()
 }
 function change(state: State) {
   const before = mode
@@ -485,6 +497,7 @@ function change(state: State) {
   resize()
   el('hud').hidden = state !== 'play'
   el('menu').hidden = state === 'play'
+  pad?.show(state === 'play')
   extras.forEach((g) => (g.visible = state === 'title'))
   if (state === 'play') {
     if (!benchmark) initAudio()
@@ -493,7 +506,7 @@ function change(state: State) {
       samples = []
       frames = 0
     }
-    if (benchmark) return
+    if (benchmark || pad?.active) return
     try {
       canvas.requestPointerLock()?.catch(() => banner('USE ARROW KEYS TO LOOK'))
     } catch {}
@@ -539,7 +552,23 @@ function change(state: State) {
 }
 change('title')
 el('startText').textContent = 'LOADING'
-el('start').onclick = () => change('play')
+el('start').onclick = () => {
+  // Android browsers can go full screen and hold landscape from a tap;
+  // iPhone gets the same from the Home Screen app.
+  const root = document.documentElement
+  if (pad?.active && !document.fullscreenElement && root.requestFullscreen)
+    root
+      .requestFullscreen({ navigationUI: 'hide' })
+      .then(() => (screen.orientation as { lock?(o: string): Promise<void> }).lock?.('landscape'))
+      .catch(() => {})
+  change('play')
+}
+matchMedia('(orientation: portrait)').addEventListener('change', (e) => {
+  if (e.matches && pad?.active && mode === 'play') change('pause')
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !benchmark && mode === 'play') change('pause')
+})
 el('quit').onclick = () => change('title')
 document.onpointerlockchange = () => {
   if (!document.pointerLockElement && mode === 'play') change('pause')
@@ -594,33 +623,37 @@ window.onkeydown = (e) => {
   keys.add(e.code)
   if (e.code === 'Space') {
     e.preventDefault()
-    if (onFloor) {
-      vy = 6.85
-      onFloor = false
-      fx(150, 68, 0.17, 0.14, true)
-    }
+    jump()
   }
   if (['Escape', 'KeyP'].includes(e.code)) change('pause')
   if (e.code === 'KeyR') refill()
-  if ((e.code === 'KeyC' || e.code === 'ControlLeft') && onFloor && slide <= 0) {
-    // Slide out of a sprint: a burst of speed that bleeds off, low view.
-    const speed = Math.hypot(vel.x, vel.y)
-    if (speed > 5) {
-      e.preventDefault()
-      slide = 0.8
-      vel.multiplyScalar(8.6 / speed)
-      fx(900, 180, 0.7, 0.16, true)
-    }
-  }
-  if (/^Digit[1-4]$/.test(e.code)) {
-    switchTime = 0.25
-    weapon = Number(e.code.slice(-1)) - 1
-    banner(arsenal[weapon].name, 0.82)
-    reload = 0
-    shot = 0.17
-    fx(380, 160, 0.15, 0.12)
-  }
+  if ((e.code === 'KeyC' || e.code === 'ControlLeft') && trySlide()) e.preventDefault()
+  if (/^Digit[1-4]$/.test(e.code)) pick(Number(e.code.slice(-1)) - 1)
 }
+function jump() {
+  if (!onFloor) return
+  vy = 6.85
+  onFloor = false
+  fx(150, 68, 0.17, 0.14, true)
+}
+const canSlide = () => onFloor && slide <= 0 && Math.hypot(vel.x, vel.y) > 5
+function trySlide() {
+  // Slide out of a sprint: a burst of speed that bleeds off, low view.
+  if (!canSlide()) return false
+  slide = 0.8
+  vel.multiplyScalar(8.6 / Math.hypot(vel.x, vel.y))
+  fx(900, 180, 0.7, 0.16, true)
+  return true
+}
+function pick(i: number) {
+  switchTime = 0.25
+  weapon = i
+  banner(arsenal[weapon].name, 0.82)
+  reload = 0
+  shot = 0.17
+  fx(380, 160, 0.15, 0.12)
+}
+const padForward = () => (pad?.active ? pad.y : 0)
 window.onkeyup = (e) => keys.delete(e.code)
 // Solid footprint for the stair boundaries, gate pedestals and props.
 // A jump can clear a low bin. Descending onto it leaves a stable landing.
@@ -667,10 +700,17 @@ function walk(dt: number) {
     axis('ArrowRight', 'ArrowLeft') * dt * 750,
     axis('ArrowDown', 'ArrowUp') * dt * 580,
   )
-  const vec = v(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW'))
-    .normalize()
-    .applyAxisAngle(v(0, 1, 0), yaw)
-  const sprinting = keys.has('ShiftLeft') && axis('KeyS', 'KeyW') < 0
+  const vec = v(
+    axis('KeyD', 'KeyA') + (pad?.active ? pad.x : 0),
+    0,
+    axis('KeyS', 'KeyW') - padForward(),
+  )
+  // Keys give full speed; the stick is analog up to full speed.
+  if (vec.lengthSq() > 1) vec.normalize()
+  vec.applyAxisAngle(v(0, 1, 0), yaw)
+  const sprinting =
+    (keys.has('ShiftLeft') && axis('KeyS', 'KeyW') < 0) ||
+    (!!pad?.sprint && padForward() > 0.3)
   const speed = (sprinting ? 6.45 : 4.21) * (1 - 0.51 * aim)
   // Quick to start, a little slower to stop, little steering in the air.
   const want = vec.length() > 0
@@ -1167,13 +1207,14 @@ function play(dt: number) {
   }
   aim = T.MathUtils.lerp(
     aim,
-    (right || keys.has('KeyQ')) && reload <= 0 ? 1 : 0,
+    (right || keys.has('KeyQ') || pad?.aim) && reload <= 0 ? 1 : 0,
     Math.min(1, dt * 18),
   )
   walk(dt)
   updateWave(dt)
   if (mode !== 'play') return
-  if ((fire || keys.has('KeyF')) && shot <= 0 && reload <= 0) shoot()
+  if ((fire || keys.has('KeyF') || pad?.fire) && shot <= 0 && reload <= 0) shoot()
+  pad?.status(canSlide(), String(weapon + 1))
   for (const [i, s] of survivors.entries()) {
     s.fear = Math.max(0, s.fear - dt * 0.55)
     const threat = pool.some(
@@ -1206,10 +1247,11 @@ function play(dt: number) {
     (keys.has('KeyW') ||
       keys.has('KeyS') ||
       keys.has('KeyA') ||
-      keys.has('KeyD'))
+      keys.has('KeyD') ||
+      Math.hypot(pad?.x ?? 0, pad?.y ?? 0) > 0.2)
   stride = T.MathUtils.lerp(
     stride,
-    pace ? (keys.has('ShiftLeft') ? 1 : 0.45) : 0,
+    pace ? (keys.has('ShiftLeft') || pad?.sprint ? 1 : 0.45) : 0,
     1 - Math.exp(-9 * dt),
   )
   const waist = 1 - aim,
