@@ -18,6 +18,7 @@ export interface Run {
   kills: number
   hp: number
   weapon: number
+  grenades?: number
   ammo: number[]
   survivors: number[]
 }

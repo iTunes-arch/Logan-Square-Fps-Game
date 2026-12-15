@@ -8,6 +8,9 @@ export interface TouchActions {
   jump(): void
   /** Sprint button pressed: slide if moving fast enough, else toggle run. */
   dash(): boolean
+  /** Toggle crouch (slides instead when sprinting). */
+  crouch(): void
+  grenade(): void
   reload(): void
   cycle(): void
   pause(): void
@@ -26,7 +29,9 @@ export interface TouchPad {
   show(play: boolean): void
   release(): void
   /** Per frame: label the dash button and weapon chip. */
-  status(canSlide: boolean, weapon: string): void
+  status(canSlide: boolean, weapon: string, crouched: boolean, grenades: number): void
+  /** Input choice from settings: auto-detect, always touch, or never. */
+  prefer(choice: 'auto' | 'touch' | 'keys'): void
 }
 
 const LOOK_GAIN = 2.6
@@ -39,6 +44,8 @@ const glyphs: Record<string, string> = {
   reload: '<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/>',
   cycle: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
+  crouch: '<path d="M6 9l6 6 6-6"/><path d="M5 20h14"/>',
+  grenade: '<ellipse cx="12" cy="14" rx="5.5" ry="6.5"/><path d="M10 7.5V5h4v2.5M14 5l3.5 2.5"/>',
 }
 
 function button(id: string, label: string) {
@@ -59,8 +66,18 @@ export function touchControls(act: TouchActions): TouchPad {
   const knob = document.createElement('div')
   base.append(knob)
   root.append(base)
-  const ids = ['fire', 'aim', 'jump', 'dash', 'reload', 'cycle', 'pause'] as const
-  const labels = { fire: 'FIRE', aim: 'AIM', jump: 'JUMP', dash: 'RUN', reload: 'RELOAD', cycle: '1', pause: '' }
+  const ids = ['fire', 'aim', 'jump', 'dash', 'crouch', 'grenade', 'reload', 'cycle', 'pause'] as const
+  const labels = {
+    fire: 'FIRE',
+    aim: 'AIM',
+    jump: 'JUMP',
+    dash: 'RUN',
+    crouch: 'CROUCH',
+    grenade: '3',
+    reload: 'RELOAD',
+    cycle: '1',
+    pause: '',
+  }
   const btn = Object.fromEntries(ids.map((id) => [id, button(id, labels[id])])) as Record<
     (typeof ids)[number],
     HTMLDivElement
@@ -78,6 +95,16 @@ export function touchControls(act: TouchActions): TouchPad {
     show,
     release,
     status,
+    prefer,
+  }
+  let choice: 'auto' | 'touch' | 'keys' = 'auto'
+  function prefer(c: typeof choice) {
+    choice = c
+    if (c !== 'auto') {
+      pad.active = c === 'touch'
+      if (!pad.active) release()
+      show(playing)
+    }
   }
   let playing = false,
     runLock = false,
@@ -111,8 +138,13 @@ export function touchControls(act: TouchActions): TouchPad {
     for (const id of ids) btn[id].classList.remove('on')
   }
   let lastDash = '',
-    lastWeapon = ''
-  function status(canSlide: boolean, weapon: string) {
+    lastWeapon = '',
+    lastNades = ''
+  function status(canSlide: boolean, weapon: string, crouched: boolean, grenades: number) {
+    btn.crouch.classList.toggle('on', crouched)
+    btn.grenade.classList.toggle('empty', grenades <= 0)
+    if (String(grenades) !== lastNades)
+      btn.grenade.querySelector('span')!.textContent = lastNades = String(grenades)
     pad.sprint = runLock || edge
     btn.dash.classList.toggle('on', pad.sprint)
     btn.aim.classList.toggle('on', pad.aim)
@@ -121,7 +153,7 @@ export function touchControls(act: TouchActions): TouchPad {
     if (weapon !== lastWeapon) btn.cycle.querySelector('span')!.textContent = lastWeapon = weapon
   }
   function engage(on: boolean) {
-    if (pad.active === on) return
+    if (choice !== 'auto' || pad.active === on) return
     pad.active = on
     if (!on) release()
     show(playing)
@@ -139,7 +171,9 @@ export function touchControls(act: TouchActions): TouchPad {
       else if (id === 'jump') act.jump()
       else if (id === 'dash') {
         if (!act.dash()) runLock = !runLock
-      } else if (id === 'reload') act.reload()
+      } else if (id === 'crouch') act.crouch()
+      else if (id === 'grenade') act.grenade()
+      else if (id === 'reload') act.reload()
       else if (id === 'cycle') act.cycle()
       else if (id === 'pause') return act.pause()
       roles.set(e.pointerId, { role: id, x: e.clientX, y: e.clientY })
@@ -206,7 +240,8 @@ export function touchControls(act: TouchActions): TouchPad {
       idleStick()
     } else if (r.role in btn) {
       if (r.role === 'fire') pad.fire = false
-      if (r.role !== 'aim' && r.role !== 'dash') btn[r.role as 'fire'].classList.remove('on')
+      if (r.role !== 'aim' && r.role !== 'dash' && r.role !== 'crouch')
+        btn[r.role as 'fire'].classList.remove('on')
     }
   }
   addEventListener('pointerup', lift)

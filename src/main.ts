@@ -1,6 +1,7 @@
 import { pack, updateKit } from './depot'
 import { stationSound } from './ambience'
-import { setBounce, modelsReady, guns, arsenal } from './props'
+import { setBounce, modelsReady, guns, arsenal, frag } from './props'
+import { explosives, type Blast } from './explosives'
 import { makeGates } from './gates'
 import { portraits, terrain } from './people'
 import './style.css'
@@ -267,6 +268,19 @@ function updatePieces() {
   pieces.instanceMatrix.needsUpdate = true
 }
 const impact = impacts(scene)
+// How close the last explosion was (scales the shake), 0..1.
+let blastNear = 0
+const blasts = explosives(
+  scene,
+  frag,
+  {
+    floor: (x, z, y) => level.floor(x, z, y),
+    ceiling: (x, z, y) => level.ceiling(x, z, y),
+    walls,
+    stop: level.bulletStop ? (o, d, max, n) => level.bulletStop!(o, d, max, n) : undefined,
+  },
+  (b) => onBlast(b),
+)
 let chipIndex = 0
 function burst(p: T.Vector3, n: number, color: number, size = 1) {
   for (let j = 0; j < n; j++) {
@@ -303,7 +317,15 @@ let roll = 0,
   lastYaw = 0,
   // Sprint slide: seconds left, and how far the view has dropped.
   slide = 0,
-  duck = 0
+  duck = 0,
+  // Crouched by choice (slides end standing).
+  crouch = false,
+  grenades = 3,
+  // Seconds left in a grenade throw, and the current reload's length.
+  throwing = 0,
+  reloadTotal = 1.3,
+  // Waves of credit toward weapon unlocks for a run started past Logan.
+  unlockBase = 0
 let yaw = 0,
   pitch = 0,
   time = 0,
@@ -352,6 +374,10 @@ function arrival() {
   round++
   phase = 'inbound'
   timer = 0
+  const fresh = arsenal.findIndex((a) => a.unlock === round + unlockBase && a.unlock > 0)
+  if (fresh >= 0 && mode === 'play') {
+    setTimeout(() => banner('NEW WEAPON   /   ' + arsenal[fresh].name + '   [' + (fresh + 1) + ']', 3), 3200)
+  }
   train.position.z = level.train.stop - level.train.approach
   openDoors(0)
   banner(
@@ -416,7 +442,11 @@ function reset() {
   gates.reset()
   vy = landing = 0
   vel.set(0, 0)
-  recoil = recoilYaw = roll = turn = slide = duck = 0
+  recoil = recoilYaw = roll = turn = slide = duck = throwing = 0
+  crouch = false
+  grenades = 3
+  blasts.clear()
+  unlockBase = stationIds.indexOf(stationId) * WAVES_PER_STOP
   onFloor = true
   hp = 100
   kills = 0
@@ -451,7 +481,9 @@ function reset() {
     kills = run.kills
     hp = run.hp
     weapon = run.weapon
-    ammo.splice(0, caps.length, ...run.ammo)
+    grenades = run.grenades ?? 3
+    unlockBase = 0
+    if (run.ammo.length === caps.length) ammo.splice(0, caps.length, ...run.ammo)
     survivors.forEach((s, i) => {
       s.hp = run!.survivors[i] ?? 100
       s.g.visible = s.hp > 0
@@ -479,8 +511,10 @@ const pad = benchmark
       look,
       jump: () => mode === 'play' && jump(),
       dash: () => mode === 'play' && trySlide(),
+      crouch: () => mode === 'play' && crouchOrSlide(),
+      grenade: () => throwGrenade(),
       reload: () => mode === 'play' && refill(),
-      cycle: () => mode === 'play' && pick((weapon + 1) % arsenal.length),
+      cycle: () => mode === 'play' && cycle(),
       pause: () => mode === 'play' && change('pause'),
     })
 function release() {
@@ -602,7 +636,7 @@ window.onmouseup = (e) => {
 }
 function refill() {
   if (reload <= 0 && ammo[weapon] < caps[weapon]) {
-    reload = 1.3
+    reload = reloadTotal = arsenal[weapon].reload
     fx(2650, 220, 0.17, 0.22, true, 0.12)
     fx(1200, 260, 0.15, 0.19, true, 0.69)
     fx(3380, 250, 0.105, 0.21, true, 0.94)
@@ -627,9 +661,51 @@ window.onkeydown = (e) => {
   }
   if (['Escape', 'KeyP'].includes(e.code)) change('pause')
   if (e.code === 'KeyR') refill()
-  if ((e.code === 'KeyC' || e.code === 'ControlLeft') && trySlide()) e.preventDefault()
-  if (/^Digit[1-4]$/.test(e.code)) pick(Number(e.code.slice(-1)) - 1)
+  if (e.code === 'KeyC' || e.code === 'ControlLeft') {
+    e.preventDefault()
+    crouchOrSlide()
+  }
+  if (e.code === 'KeyG') throwGrenade()
+  if (/^Digit[1-8]$/.test(e.code)) pick(Number(e.code.slice(-1)) - 1)
 }
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (mode === 'play' && !benchmark && Math.abs(e.deltaY) > 4) cycle(e.deltaY > 0 ? 1 : -1)
+  },
+  { passive: true },
+)
+const unlocked = (i: number) => arsenal[i].unlock <= round + unlockBase
+function cycle(step = 1) {
+  for (let k = 1; k <= arsenal.length; k++) {
+    const i = (weapon + step * k + arsenal.length * 8) % arsenal.length
+    if (unlocked(i)) return pick(i)
+  }
+}
+// Crouch toggles; out of a sprint the same key slides instead.
+function crouchOrSlide() {
+  if (trySlide()) {
+    crouch = false
+    return true
+  }
+  crouch = !crouch
+  fx(420, 160, 0.12, 0.08, true)
+  return false
+}
+function throwGrenade() {
+  if (mode !== 'play' || grenades <= 0 || throwing > 0 || riding()) return
+  grenades--
+  throwing = 0.6
+  const dir = cam.getWorldDirection(v())
+  const from = v(0.12, -0.12, -0.35).applyQuaternion(cam.quaternion).add(cam.position)
+  const toss = dir.multiplyScalar(11.5).add(v(vel.x * 0.6, 3, vel.y * 0.6))
+  setTimeout(() => {
+    blasts.launch(from, toss, 2.2, false)
+    fx(260, 120, 0.25, 0.12, true)
+  }, 180)
+  fx(1800, 900, 0.05, 0.05, true) // pin
+}
+
 function jump() {
   if (!onFloor) return
   vy = 6.85
@@ -646,6 +722,7 @@ function trySlide() {
   return true
 }
 function pick(i: number) {
+  if (!unlocked(i) || i === weapon) return
   switchTime = 0.25
   weapon = i
   banner(arsenal[weapon].name, 0.82)
@@ -654,6 +731,16 @@ function pick(i: number) {
   fx(380, 160, 0.15, 0.12)
 }
 const padForward = () => (pad?.active ? pad.y : 0)
+{
+  const choice = el('controls') as HTMLSelectElement
+  choice.value = localStorage.getItem('controls') ?? 'auto'
+  const apply = () => pad?.prefer(choice.value as 'auto' | 'touch' | 'keys')
+  apply()
+  choice.onchange = () => {
+    localStorage.setItem('controls', choice.value)
+    apply()
+  }
+}
 window.onkeyup = (e) => keys.delete(e.code)
 // Solid footprint for the stair boundaries, gate pedestals and props.
 // A jump can clear a low bin. Descending onto it leaves a stable landing.
@@ -711,11 +798,12 @@ function walk(dt: number) {
   const sprinting =
     (keys.has('ShiftLeft') && axis('KeyS', 'KeyW') < 0) ||
     (!!pad?.sprint && padForward() > 0.3)
-  const speed = (sprinting ? 6.45 : 4.21) * (1 - 0.51 * aim)
+  if (sprinting) crouch = false
+  const speed = (sprinting ? 6.45 : 4.21) * (1 - 0.51 * aim) * (crouch ? 0.55 : 1)
   // Quick to start, a little slower to stop, little steering in the air.
   const want = vec.length() > 0
   slide = Math.max(0, slide - dt)
-  duck = T.MathUtils.lerp(duck, slide > 0.12 ? 1 : 0, 1 - Math.exp(-(slide > 0 ? 14 : 7) * dt))
+  duck = T.MathUtils.lerp(duck, slide > 0.12 ? 1 : crouch ? 0.72 : 0, 1 - Math.exp(-(slide > 0 ? 14 : 9) * dt))
   if (slide > 0 && onFloor) {
     // Little steering and slow friction while sliding.
     vel.multiplyScalar(Math.exp(-1.1 * dt))
@@ -781,13 +869,14 @@ function walk(dt: number) {
   recoilYaw *= Math.exp(-11 * dt)
   turn = T.MathUtils.lerp(turn, (yaw - lastYaw) / Math.max(dt, 1e-3), 1 - Math.exp(-14 * dt))
   lastYaw = yaw
+  const quake = blasts ? blasts.shake * blastNear : 0
   cam.rotation.set(
-    pitch + kick * 0.011 + recoil - landing * 0.28,
-    yaw + recoilYaw,
-    roll + Math.sin(move / 2) * 0.004 * pace * (1 - duck) + 0.045 * duck,
+    pitch + kick * 0.011 + recoil - landing * 0.28 + quake * 0.03 * Math.sin(time * 71),
+    yaw + recoilYaw + quake * 0.022 * Math.sin(time * 53),
+    roll + Math.sin(move / 2) * 0.004 * pace * (1 - duck) + 0.045 * duck * (slide > 0 ? 1 : 0.15),
     'YXZ',
   )
-  cam.fov = 68 + sprintFov + 4 * duck - arsenal[weapon].zoom * aim
+  cam.fov = 68 + sprintFov + 4 * duck * (slide > 0 ? 1 : 0.2) - arsenal[weapon].zoom * aim
   cam.updateProjectionMatrix()
 }
 // A footstep (or a landing, louder) that sounds like what is underfoot:
@@ -811,23 +900,56 @@ function shoot() {
     refill()
     return
   }
+  const spec = arsenal[weapon]
   ammo[weapon]--
-  shot = arsenal[weapon].delay
-  flash.material.color.setHex(arsenal[weapon].color)
+  shot = spec.delay
+  flash.material.color.setHex(spec.color)
   kick = 1
   // View kick that springs back, plus a little climb that stays.
-  const punch = (0.012 + 0.006 * arsenal[weapon].power) * (1 - 0.45 * aim)
+  const punch = 0.018 * spec.kick * (1 - 0.45 * aim) * (crouch ? 0.75 : 1)
   recoil += punch
   recoilYaw += (rnd() - 0.5) * punch * 0.6
   pitch = Math.min(1.36, pitch + punch * 0.18)
-  const soundProfile = [1, 0.78, 0.63, 1.34][weapon]
-  fx(170 * soundProfile, 34, 0.28, 0.37)
-  fx(95 * soundProfile, 38, 0.16, 0.42) // chest thump
-  fx(6400 * soundProfile, 320, 0.245 / soundProfile, 0.49, true)
-  fx(1280, 120, 0.49, 0.14, true, 0.062)
-  fx(510, 64, 0.65, 0.092, true, 0.135)
-  ray.origin.copy(cam.position)
-  cam.getWorldDirection(ray.direction)
+  const [tone, level0] = spec.sound
+  fx(170 * tone, 34, 0.28, 0.37 * level0)
+  fx(95 * tone, 38, 0.16 + 0.1 * (spec.kick > 2 ? 1 : 0), 0.42 * level0) // chest thump
+  fx(6400 * tone, 320, 0.245 / tone, 0.49 * level0, true)
+  fx(1280, 120, 0.49, 0.14 * level0, true, 0.062)
+  fx(510, 64, 0.65, 0.092 * level0, true, 0.135)
+  if (spec.model === 'look-union') fx(900, 300, 0.12, 0.12, true, 0.32) // pump rack
+  if (spec.shell) {
+    const dir = cam.getWorldDirection(v())
+    const from = v(0.09, -0.08, -0.6).applyQuaternion(cam.quaternion).add(cam.position)
+    blasts.launch(from, dir.multiplyScalar(36).add(v(0, 1.2, 0)), 8, true)
+    return
+  }
+  // Hip fire spreads; aiming, crouching and standing still tighten it.
+  const scoped = spec.sight?.kind === 'scope'
+  const moving = Math.min(1, Math.hypot(vel.x, vel.y) / 4.5)
+  const cone =
+    spec.spread *
+      T.MathUtils.lerp(1, spec.pellets > 1 ? 0.65 : scoped ? 0.03 : 0.22, aim) *
+      (crouch ? 0.7 : 1) +
+    0.014 * moving * (1 - aim * 0.7)
+  const forward = cam.getWorldDirection(v()),
+    side = v(1, 0, 0).applyQuaternion(cam.quaternion),
+    up = v(0, 1, 0).applyQuaternion(cam.quaternion)
+  for (let i = 0; i < spec.pellets; i++) {
+    const r = cone * Math.sqrt(rnd()),
+      a = rnd() * Math.PI * 2
+    const dir = forward.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize()
+    bullet(cam.position, dir, spec.pierce, i < 3, new Set())
+  }
+}
+function bullet(
+  origin: T.Vector3,
+  dir: T.Vector3,
+  pierce: number,
+  trace: boolean,
+  skip: Set<(typeof pool)[number]>,
+) {
+  ray.origin.copy(origin)
+  ray.direction.copy(dir)
   let distance = 75,
     enemy: (typeof pool)[number] | undefined,
     prop: (typeof props)[number] | undefined,
@@ -836,7 +958,7 @@ function shoot() {
   const sphere = new T.Sphere()
   let head = false
   for (const e of pool) {
-    if (!e.g.visible || e.hp <= 0) continue
+    if (!e.g.visible || e.hp <= 0 || skip.has(e)) continue
     for (const h of [0.43, 0.93, 1.29, 1.58]) {
       // Hit volumes follow the body's size (brutes are bigger).
       sphere.center.copy(e.g.position)
@@ -893,8 +1015,10 @@ function shoot() {
   ray.at(distance, point)
   if (ground) point.y = level.floor(point.x, point.z, point.y + 0.5)
   // Tracer from just under and right of the eye, where the muzzle is.
-  const muzzle = v(0.09, -0.08, -0.55).applyQuaternion(cam.quaternion).add(cam.position)
-  impact.tracer(muzzle, point)
+  if (trace) {
+    const muzzle = v(0.09, -0.08, -0.55).applyQuaternion(cam.quaternion).add(cam.position)
+    impact.tracer(muzzle, point)
+  }
   const spec = arsenal[weapon]
   function hurt(e: (typeof pool)[number], amount: number, p: T.Vector3) {
     e.hp -= amount
@@ -923,7 +1047,14 @@ function shoot() {
       fx(150, 62, 0.38, 0.2)
     }
   }
-  if (enemy) hurt(enemy, spec.power * (head ? 2.2 : 1), point)
+  if (enemy) {
+    hurt(enemy, spec.power * (head ? 2.2 : 1), point)
+    // Heavy rounds carry on through the body into whoever is behind.
+    if (pierce > 0) {
+      skip.add(enemy)
+      bullet(point.clone(), dir, pierce - 1, false, skip)
+    }
+  }
   if (prop) {
     prop.hp -= Math.min(3, spec.power)
     burst(point, prop.hp <= 0 ? 26 : 7, prop.glass ? 0xb1e5ff : 0xc79053)
@@ -933,6 +1064,60 @@ function shoot() {
     }
   } else if (!enemy && distance < 75)
     strike(point, ground, wall, distance, solid ? face : undefined)
+}
+// A grenade or shell went off: hurt and throw back everything in range,
+// break props, shake the view and boom through the station.
+function onBlast(b: Blast) {
+  const eye = cam.position
+  const d = b.at.distanceTo(eye)
+  blastNear = T.MathUtils.clamp(1 - d / 18, 0.12, 1)
+  const loud = 0.25 + 0.75 * blastNear
+  fx(52, 26, 1.9, 0.95 * loud)
+  fx(110, 40, 0.9, 0.6 * loud)
+  fx(1100, 70, 1.5, 0.55 * loud, true)
+  fx(4200, 500, 0.35, 0.28 * loud, true)
+  fx(1600, 300, 0.9, 0.12 * loud, true, 0.32) // falling debris
+  recoil += 0.03 * blastNear
+  burst(v().copy(b.at).setY(level.floor(b.at.x, b.at.z, b.at.y + 0.4) + 0.1), 24, 0x6d675e, 0.9)
+  const at = v()
+  for (const e of pool) {
+    if (!e.g.visible || e.hp <= 0) continue
+    at.copy(e.g.position)
+    at.y += 0.9 * e.g.scale.y
+    const dist = at.distanceTo(b.at)
+    if (dist > b.radius) continue
+    const k = 1 - dist / b.radius
+    e.hp -= b.power * Math.pow(k, 0.6)
+    e.hurt = 0.3
+    burst(at, 8, 0x913124)
+    const away = at.sub(b.at).setY(0).normalize().multiplyScalar(1.4 * k)
+    const back = e.g.position.clone().add(away)
+    if (
+      Math.abs(level.floor(back.x, back.z, e.g.position.y) - e.g.position.y) < 0.2 &&
+      !walls.some((w) => w.distanceToPoint(back) < 0.19)
+    )
+      e.g.position.copy(back)
+    if (e.hp <= 0) {
+      kills++
+      e.fall = 0.64
+      hit = 0.32
+      hitKind = 2
+    }
+  }
+  for (const p of props) {
+    if (p.hp <= 0 || p.hit.distanceToPoint(b.at) > b.radius * 0.8) continue
+    p.hp -= 4
+    if (p.hp <= 0) {
+      p.group.visible = false
+      burst(p.hit.getCenter(at), 22, p.glass ? 0xb1e5ff : 0xc79053)
+    }
+  }
+  const self = b.at.distanceTo(v(player.x, player.y + 0.9, player.z))
+  if (self < b.radius * 0.85) {
+    const k = 1 - self / (b.radius * 0.85)
+    hp = Math.max(0, Math.round(hp - 55 * k))
+    damage = Math.min(1, damage + 0.4 + k)
+  }
 }
 const CHIP: Record<Surface, number> = {
   metal: 0x2a2b2d,
@@ -1011,6 +1196,7 @@ function trip() {
         kills,
         hp,
         weapon,
+        grenades,
         ammo: [...ammo],
         survivors: survivors.map((s) => s.hp),
       })
@@ -1187,7 +1373,8 @@ function updateWave(dt: number) {
       hp = Math.min(100, hp + 25)
       ammo.splice(0, caps.length, ...caps)
       reload = 0
-      banner('WAVE CLEAR   /   +25 HEALTH', 3)
+      grenades = Math.min(5, grenades + 1)
+      banner('WAVE CLEAR   /   +25 HEALTH   +1 GRENADE', 3)
       fx(485, 970, 0.65, 0.17)
       fx(56, 245, 4.7, 0.39)
       if (round % WAVES_PER_STOP === 0 && !benchmark) phase = 'board'
@@ -1213,8 +1400,14 @@ function play(dt: number) {
   walk(dt)
   updateWave(dt)
   if (mode !== 'play') return
-  if ((fire || keys.has('KeyF') || pad?.fire) && shot <= 0 && reload <= 0) shoot()
-  pad?.status(canSlide(), String(weapon + 1))
+  if (hp <= 0) {
+    change('end')
+    return
+  }
+  throwing = Math.max(0, throwing - dt)
+  blasts.tick(dt, cam)
+  if ((fire || keys.has('KeyF') || pad?.fire) && shot <= 0 && reload <= 0 && throwing <= 0) shoot()
+  pad?.status(canSlide(), String(weapon + 1), crouch, grenades)
   for (const [i, s] of survivors.entries()) {
     s.fear = Math.max(0, s.fear - dt * 0.55)
     const threat = pool.some(
@@ -1256,13 +1449,20 @@ function play(dt: number) {
   )
   const waist = 1 - aim,
     dip =
-      Math.sin((Math.max(0, reload) * Math.PI) / 1.3) +
+      Math.sin((Math.max(0, reload) * Math.PI) / reloadTotal) +
+      Math.sin(Math.max(0, throwing) * Math.PI / 0.6) * 0.9 +
       0.83 * (switchTime / 0.25) ** 2
-  guns.forEach(({ g }, i) => {
-    g.visible = i === weapon
+  guns.forEach(({ g, pump }, i) => {
+    g.visible = i === weapon && throwing < 0.45
     if (!g.visible) return
+    const hold = arsenal[i].hold
+    if (pump) {
+      // Rack the pump back and forward between shots.
+      const k = shot > 0 ? 1 - shot / arsenal[i].delay : 1
+      pump.position.z = 0.085 * Math.sin(Math.PI * T.MathUtils.clamp((k - 0.25) / 0.5, 0, 1))
+    }
     g.position.set(
-      ((i === 3 ? 0.17 : 0.203) +
+      (hold.x +
         (0.003 + 0.016 * stride) * Math.sin(move / 2) +
         0.0017 * Math.sin(1.98 * time)) *
         waist,
@@ -1271,19 +1471,20 @@ function play(dt: number) {
         stride * 0.029 +
         landing * 0.34 +
         0.002 * Math.cos(time * 2)) *
-        waist -
-        (i === 2 ? 0.026 : i === 3 ? 0.008 : 0) * aim -
+        waist +
+        hold.aimY * aim -
         0.24 * dip +
-        0.012 * kick,
-      (i === 3 ? -0.58 : -0.34) +
-        (i === 1 ? 0.064 : 0.067) * aim +
-        0.027 * kick,
+        0.012 * kick * Math.min(2, arsenal[i].kick) -
+        0.05 * duck * (slide > 0 ? 0 : 1) * waist,
+      hold.z +
+        hold.aimZ * aim +
+        0.027 * kick * Math.min(2, arsenal[i].kick),
     )
     // Lag behind fast turns (turn is the view's yaw rate).
     const lag = T.MathUtils.clamp(turn, -6, 6) * (1 - 0.7 * aim)
     g.position.x += lag * 0.0045
     g.rotation.set(
-      0.052 * kick + 0.075 * dip,
+      0.052 * kick * Math.min(2.2, arsenal[i].kick) + 0.075 * dip,
       (0.188 + 0.13 * stride) * waist + 0.34 * dip + lag * 0.012,
       -0.48 * dip +
         (0.035 - 0.155 * stride) * waist +
@@ -1296,11 +1497,9 @@ function play(dt: number) {
   flash.position
     .copy(guns[weapon].g.position)
     .add(
-      v(
-        0,
-        [-0.094, -0.098, -0.053, -0.066][weapon],
-        -[0.744, 0.84, 0.86, 0.39][weapon],
-      ).applyQuaternion(guns[weapon].g.quaternion),
+      v(0, arsenal[weapon].muzzle[0], -arsenal[weapon].muzzle[1]).applyQuaternion(
+        guns[weapon].g.quaternion,
+      ),
     )
   impact.tick(dt, cam)
   for (const b of chips)
@@ -1358,7 +1557,10 @@ function play(dt: number) {
       '  ' +
       (reload > 0
         ? 'RELOADING'
-        : String(ammo[weapon]).padStart(2, '0') + '/' + caps[weapon]),
+        : String(ammo[weapon]).padStart(2, '0') + '/' + caps[weapon]) +
+      '\nGRENADE ' +
+      grenades +
+      (crouch ? '   CROUCHED' : ''),
   )
   stamp()
 }
@@ -1398,8 +1600,11 @@ function prepareMirror() {
   updateCrowd(cam, true)
   updateKit(cam, 0, time)
 }
+// Dev tests can hold the real loop and step frames themselves.
+let stepping = false
 function tick(now: number) {
-  requestAnimationFrame(tick)
+  if (!stepping) requestAnimationFrame(tick)
+  if (import.meta.env.DEV && !stepping && (window as { __hold?: boolean }).__hold) return
   const ms = now - last
   render.info.reset()
   last = now
@@ -1547,6 +1752,10 @@ if (import.meta.env.DEV)
   Object.assign(window, {
     game: {
       run: (code: string) => eval(code),
-      frame: () => tick(last + 1000 / 60),
+      frame: () => {
+        stepping = true
+        tick(last + 1000 / 60)
+        stepping = false
+      },
     },
   })
