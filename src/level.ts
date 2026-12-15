@@ -71,6 +71,8 @@ export interface Station {
   ceiling(x: number, z: number, y: number): number
   // Rise per metre travelled in +z (0 on level ground).
   slope(x: number, z: number, y: number): number
+  // Moving walkway (escalator) speed along z under a walker, if any.
+  belt?(x: number, z: number, y: number): number
   // Where the infected leave the car and the first heading.
   spawn(i: number, trainZ: number, out: T.Vector3): number
   // Next waypoint for an infected walker toward the survivors.

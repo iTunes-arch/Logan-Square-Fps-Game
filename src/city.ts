@@ -1,5 +1,6 @@
 import * as T from 'three'
 import materials from './city.webp'
+import { STAIR } from './kedzie'
 import culture from './chicago.webp'
 import {
   texture,
@@ -122,16 +123,6 @@ const perforated = texture(512, 256, (c, w, h) => {
     }
   noise(c, 12)
 })
-const rib = texture(512, 64, (c, w, h) => {
-  grad(c, ['#4d5860', '#262c32', '#28313a', '#64717a'])
-  for (let i = 0; i < w; i += 7) {
-    c.fillStyle = '#0a1622'
-    c.fillRect(i, 0, 3, h)
-    c.fillStyle = '#9eabba'
-    c.fillRect(i + 3, 0, 1, h)
-  }
-  noise(c, 17)
-})
 export function bin(g: T.Group) {
   const shell = (t: T.Texture | number, r: number, y: number, h: number) =>
     mesh(g, new T.CylinderGeometry(r, r, h, 40), t, 0, y, 0)
@@ -240,15 +231,12 @@ export function fittings(s: T.Group) {
       box(s, 0x4e4740, 6.56 * k, 1.35, z, 0.051, 2.78, 0.05)
       box(s, 0x564f47, 6.545 * k, 1.93, z, 0.076, 0.178, 0.145)
     }
-    for (let j = 0; j < 24; j++) {
-      const z = (j + 0.5) / 3
-      panel(s, rib, 3.18 * k, (j + 1) / 6 + 0.003, z, 1.321, 0.274, 0, -half)
-      box(s, 0xddac48, 2.536 * k, (j + 1) / 6 + 0.004, z, 0.04, 0.012, 0.305)
-      box(s, steel, 2.2 * k, j / 6 + 0.121, z, 0.119, 0.056, 0.328)
-    }
+    const x = (STAIR + 0.05) * k
+    for (let j = 0; j < 24; j++)
+      box(s, steel, x, j / 6 + 0.121, (j + 0.5) / 3, 0.119, 0.056, 0.328)
     for (let j = 0; j < 9; j++) {
-      box(s, steel, 2.199 * k, 0.5 * j + 0.186, j, 0.126, 0.068, 0.134)
-      box(s, steel, 2.199 * k, 0.5 * j + 0.933, j, 0.108, 0.052, 0.103)
+      box(s, steel, x - 0.001 * k, 0.5 * j + 0.186, j, 0.126, 0.068, 0.134)
+      box(s, steel, x - 0.001 * k, 0.5 * j + 0.933, j, 0.108, 0.052, 0.103)
     }
     for (const z of [12.91, 13.8]) {
       panel(s, machine, k * 6.102, 5.025, z, 0.8, 1.959, -k * half)

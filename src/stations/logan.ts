@@ -8,6 +8,10 @@ import { visibility } from '../visibility'
 import { prepareFinish } from '../depot'
 import { lightCrowd } from '../actors'
 import { stops } from '../train'
+import { STAIR, ESCALATOR, PORCH, belt } from '../kedzie'
+
+// On a porch beside the escalators, level with the mezzanine.
+const porch = (a: number, z: number) => a > PORCH && z > 0.9 && z < 8.2
 
 // The original subway station: platform at y 0, the Kedzie stair rising to
 // the mezzanine at y 4 and the fare line at z 15.55.
@@ -43,16 +47,26 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
     ],
     start: { at: [0, 1.35, 2.7], yaw: -0.15, pitch: -0.18 },
     benchmark: { at: [0, 1.55, 3.1], yaw: 0, pitch: -0.155 },
-    floor: (_x, z) => surface(z),
-    outside: (x, z) =>
-      z < -36 || z > 21 || Math.abs(x) > (z >= 8 ? 6.2 : z > 0 ? 1.86 : 3.15),
+    floor: (x, z) => (porch(Math.abs(x), z) ? 4 : surface(z)),
+    // Platform, then the stair and its escalators (each lane walled in by
+    // its balustrades), then the mezzanine and the porches beside it.
+    outside(x, z, y) {
+      if (z < -36 || z > 21) return true
+      const a = Math.abs(x)
+      if (z >= 8) return a > 6.2
+      if (z < -0.35) return a > 3.15
+      if (a < STAIR - 0.22) return false
+      if (Math.abs(a - ESCALATOR) < 0.33) return false
+      return !(y > 3.6 && a > PORCH + 0.22 && a < 6.3 && z > 1.25)
+    },
     ceiling(x, z) {
       const nearSign =
         Math.abs(x) < 2.08 &&
         (Math.abs(z + 12) < 0.25 || Math.abs(z + 23) < 0.25)
       return nearSign ? 1.21 : z < 0 ? 3.78 : z < 6 ? 5.12 : 5.31
     },
-    slope: (_x, z) => (z > 0 && z < 8 ? 0.5 : 0),
+    slope: (x, z) => (z > 0 && z < 8 && Math.abs(x) < PORCH ? 0.5 : 0),
+    belt: (x, z, y) => belt(x, y, z),
     spawn(i, trainZ, out) {
       out.set(4.83, 0, trainZ + stops[i % 4])
       return -Math.PI / 2

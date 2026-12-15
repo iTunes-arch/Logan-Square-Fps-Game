@@ -42,6 +42,9 @@ export const props: {
 }[] = []
 export const walls: T.Box3[] = []
 export const surface = (z: number) => Math.max(0, Math.min(4, z / 2))
+export { STAIR, ESCALATOR, PORCH } from './kedzie'
+import { STAIR, ESCALATOR, escalators } from './kedzie'
+let runEscalators = (_t: number) => {}
 const floor = texture(1024, 1024, (c, w, h) => {
   grad(
     c,
@@ -251,6 +254,7 @@ const flicker = new T.MeshBasicMaterial({
   color: 0xdeefff,
 })
 export function environmentTick(t: number, phase: string, round: number) {
+  runEscalators(t)
   const pulse =
     Math.pow(Math.max(0, Math.sin(1.74 * t)), 21) *
     (0.5 + 0.5 * Math.sin(t * 21))
@@ -509,7 +513,7 @@ export function station(scene: T.Scene) {
       box(s, 0x473d37, k * 5, -0.85, -i * 0.63, 2.47, 0.13, 0.19)
   }
   for (const k of [-1, 1]) {
-    repeat(s, 'Fascia', k * 5.36, 3.717, 0.92, Math.PI)
+    repeat(s, 'Fascia', k * 4.93, 3.8, 0.92, Math.PI, 1.328)
     repeat(s, 'Office', k * 5.68, 4, 15.55)
     repeat(s, 'Pier', k * 2.768, 5.524, 20.85)
     for (const z of [12.91, 13.8]) repeat(s, 'Vend', 6.365 * k, 4, z, -k * half)
@@ -553,31 +557,28 @@ export function station(scene: T.Scene) {
   panel(s, name, 0, 6.89, 21.074, 2.56, 0.373, Math.PI)
   box(s, 0x071625, 0, 2, -81, 14, 9, 1)
   box(s, 0x222633, 0, 1, 13.61, 14, 5, 0.3)
-  // Kedzie stair and cantilevered mezzanine
-  for (const k of [-1, 1]) {
-    obstacle(k * 2.92, 4.42, 8.06, 1.51, 1.02, 0.1)
-  }
+  // Kedzie stair between two working escalators, all inside the platform
+  // edge (|x| 3.15), with walkable porches off the mezzanine beside them.
+  const tread = STAIR * 2 + 0.04
   for (let i = 0; i < 24; i++) {
     const h = (i + 1) / 6,
       z = i / 3 + 1 / 6
-    box(s, cladding, 0, h - 0.096, z, 4.44, 0.19, 0.34)
-    panel(s, step, 0, h + 0.001, z, 4.42, 0.33, 0, -half)
-    panel(s, step, 0, h - 0.084, z - 0.171, 4.44, 0.17, Math.PI)
-    repeat(s, 'Lip', 0, h, z)
+    box(s, cladding, 0, h - 0.096, z, tread, 0.19, 0.34)
+    panel(s, step, 0, h + 0.001, z, tread - 0.02, 0.33, 0, -half)
+    panel(s, step, 0, h - 0.084, z - 0.171, tread, 0.17, Math.PI)
+    repeat(s, 'Lip', 0, h, z, 0, tread / 4.394)
   }
   for (const k of [-1, 1]) {
-    box(s, 0x586571, k * 3.18, 1.768, 4.07, 1.53, 0.39, 9.011).rotation.x =
+    // Escalator truss and its skirt, under the moving steps.
+    box(s, 0x586571, k * ESCALATOR, 1.62, 4.07, 1.16, 0.39, 9.011).rotation.x =
       -0.464
-    for (let j = 0; j < 24; j++) {
-      const y = (j + 1) / 6,
-        z = (j + 0.5) / 3
-      box(s, 0x2c343a, k * 3.18, y - 0.11, z, 1.35, 0.215, 0.337)
-      box(s, 0xbbb8a1, k * 3.18, y - 0.01, z - 0.14, 1.35, 0.022, 0.038)
-    }
+    box(s, 0x1d2329, k * ESCALATOR, 1.86, 4.07, 1.02, 0.05, 9.011).rotation.x =
+      -0.464
     // Folded stainless trim between the stair stringer and escalator.
-    box(s, steel, k * 2.324, 2.036, 4, 0.247, 0.14, 8.944).rotation.x =
-      -0.463648
-    box(s, 0x222f3c, k * 5.44, 3.7, 4.5, 2.86, 0.4, 7)
+    box(s, steel, k * 1.94, 2.036, 4, 0.2, 0.14, 8.944).rotation.x = -0.463648
+    // Porch slab, flush with the mezzanine floor.
+    box(s, 0x222f3c, k * 4.905, 3.78, 4.5, 3.43, 0.44, 7)
+    panel(s, polish, k * 4.905, 4.002, 4.5, 3.43, 7, 0, -half)
   }
   box(s, 0x515b62, 0, 3.77, 15, 13.3, 0.44, 14)
   for (let i = 0; i < 2; i++)
@@ -658,7 +659,7 @@ export function station(scene: T.Scene) {
   prop(-2.55, 0, -5, 'ad')
   prop(2.35, 0, -13, 'ad')
   prop(-1.6, 0, -22, 'wood')
-  prop(-2.2, 0, -1, 'bin')
+  prop(-2.75, 0, -7.4, 'bin')
   for (const k of [-1, 1]) {
     panel(
       s,
@@ -770,6 +771,8 @@ export function station(scene: T.Scene) {
   }
   batchHalos(s)
   bake(s)
+  // Moving steps live outside the baked, lightmapped station group.
+  runEscalators = escalators(scene)
   lightStation(
     s,
     [flicker, luminous, tubeLight],

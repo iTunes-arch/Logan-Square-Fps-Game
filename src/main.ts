@@ -834,9 +834,11 @@ function walk(dt: number) {
   }
   const dx = vel.x * dt,
     dz = vel.y * dt
+  // An escalator carries whoever stands on it.
+  const carried = onFloor && level.belt ? level.belt(player.x, player.z, player.y) * dt : 0
   if (!blocked(player.x + dx, player.z)) player.x += dx
   else vel.x = 0
-  if (!blocked(player.x, player.z + dz)) player.z += dz
+  if (!blocked(player.x, player.z + dz + carried)) player.z += dz + carried
   else vel.y = 0
   const dist = Math.hypot(dx, dz)
   const ground = footprint(player.x, player.z)

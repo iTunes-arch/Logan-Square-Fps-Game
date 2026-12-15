@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Fabrication } from './metal'
 import { box, panel, shade, half, white, label } from './art'
+import { STAIR, ESCALATOR, PORCH } from './kedzie'
 
 const nickel = 0xbab9b3,
   graphite = 0x25282b
@@ -9,7 +10,7 @@ export function balusters(s: T.Group) {
     glass = new Fabrication(true)
   for (const k of [-1, 1]) {
     // Continuous hand returns and clear laminated side panels.
-    const x = k * 2.2
+    const x = k * (STAIR + 0.05)
     rail.pipe(
       0x893b23,
       [
@@ -46,7 +47,7 @@ export function balusters(s: T.Group) {
           j + 0.5,
         )
     }
-    for (const u of [2.42, 3.94]) {
+    for (const u of [ESCALATOR - 0.52, ESCALATOR + 0.52]) {
       const a = u * k
       rail.round(nickel, a, 2.21, 4, 0.182, 0.48, 9.02, 0.056, 0.98, -0.463648)
       rail.round(0x5e5b53, a, 2.978, 4, 0.11, 0.09, 9.02, 0.038, 1, -0.463648)
@@ -101,26 +102,28 @@ export function balusters(s: T.Group) {
         rail.round(0x787a76, a, y - 0.486, z, 0.23, 0.37, 0.72, 0.085, 0.74)
       }
     }
+    // Porch railings: along the escalator and across the open front.
+    const edge = PORCH + 0.06
     for (let i = 0; i < 36; i++) {
       const z = 1 + i * 0.2
-      rail.disc(nickel, 4.05 * k, 4.44, z, 0.016, 0.97, 0.78, 0)
+      rail.disc(nickel, edge * k, 4.44, z, 0.016, 0.97, 0.78, 0)
     }
     for (const y of [4.08, 4.94])
       rail.pipe(
         nickel,
         [
-          [4.05 * k, y, 8],
-          [4.05 * k, y, 1.33],
-          [4.08 * k, y, 1.1],
-          [4.25 * k, y, 1],
-          [6.62 * k, y, 1],
+          [edge * k, y, 8],
+          [edge * k, y, 1.33],
+          [(edge + 0.03) * k, y, 1.1],
+          [(edge + 0.2) * k, y, 1],
+          [6.55 * k, y, 1],
         ],
         0.033,
         0.97,
         19,
       )
-    for (let i = 0; i < 13; i++)
-      rail.disc(nickel, (4.22 + i * 0.2) * k, 4.47, 1, 0.015, 0.94, 0.88, 0)
+    for (let i = 0; i < 16; i++)
+      rail.disc(nickel, (edge + 0.17 + i * 0.2) * k, 4.47, 1, 0.015, 0.94, 0.88, 0)
   }
   glass.finish(s)
   rail.finish(s)
