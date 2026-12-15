@@ -424,7 +424,7 @@ def ground(n=4096):
         b = np.floor(t / 10).astype(int)
         ok = np.isin(b, list(f)) | (np.isin(b - 1, list(f)) & np.isin(b + 1, list(f)))
         d = c - off
-        if name in ('Milwaukee', 'California'):
+        if name in city.SHOPS:
             # Double yellow centre line, white bike-lane lines.
             yellow = np.maximum(yellow, ok * ((np.abs(np.abs(d) - 0.12) < 0.06)))
             lane = (np.abs(np.abs(d) - (wid / 2 - 2.4)) < 0.07) & ok

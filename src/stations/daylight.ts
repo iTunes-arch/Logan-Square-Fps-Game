@@ -269,7 +269,33 @@ export function daylight(
 
 // Late-afternoon sky as a linear HDR equirectangular map: deep blue zenith,
 // pale warm haze at the horizon, a bright sun and soft fair-weather cumulus.
-export function sky(sunDir: T.Vector3, w = 1024, h = 512) {
+export interface SkyPalette {
+  zenith: [number, number, number]
+  horizon: [number, number, number]
+  warm: [number, number, number]
+  sun: [number, number, number]
+  // Share of the sky covered by cloud (0.52 is broken cumulus).
+  cover?: number
+}
+// Golden hour: deep blue overhead, a warm amber band toward the low sun
+// and a cooler, rosier haze opposite it.
+export const GOLDEN: SkyPalette = {
+  zenith: [0.09, 0.22, 0.62],
+  horizon: [0.78, 0.74, 0.74],
+  warm: [1.0, 0.66, 0.38],
+  sun: [1, 0.7, 0.4],
+}
+// Early afternoon: a clear lake-blue sky, pale at the horizon, with a
+// soft white sun and fair-weather cumulus.
+export const AFTERNOON: SkyPalette = {
+  zenith: [0.06, 0.2, 0.66],
+  horizon: [0.7, 0.78, 0.88],
+  warm: [0.96, 0.88, 0.74],
+  sun: [1, 0.92, 0.8],
+  cover: 0.56,
+}
+
+export function sky(sunDir: T.Vector3, w = 1024, h = 512, palette: SkyPalette = GOLDEN) {
   const data = new Float32Array(w * h * 4)
   const lattice = new Float32Array(64 * 64)
   let seed = 7
@@ -301,13 +327,12 @@ export function sky(sunDir: T.Vector3, w = 1024, h = 512) {
     }
     return s
   }
-  // Golden hour: deep blue overhead, a warm amber band toward the low sun
-  // and a cooler, rosier haze opposite it.
-  const zenith = new T.Color(0.09, 0.22, 0.62),
-    horizon = new T.Color(0.78, 0.74, 0.74),
-    warm = new T.Color(1.0, 0.66, 0.38),
+  const zenith = new T.Color(...palette.zenith),
+    horizon = new T.Color(...palette.horizon),
+    warm = new T.Color(...palette.warm),
     ground = new T.Color(0.3, 0.26, 0.22),
-    sunTint = new T.Color(1, 0.7, 0.4)
+    sunTint = new T.Color(...palette.sun)
+  const coverAt = palette.cover ?? 0.52
   const flat = new T.Vector2(sunDir.x, sunDir.z).normalize()
   const d = new T.Vector3(),
     c = new T.Color()
@@ -336,7 +361,7 @@ export function sky(sunDir: T.Vector3, w = 1024, h = 512) {
           const u = (d.x / y) * 1.6,
             v = (d.z / y) * 1.6
           const n = fbm(u + 11, v + 3)
-          const cover = Math.max(0, Math.min(1, (n - 0.52) * 4.5)) * Math.min(1, (y - 0.02) * 9)
+          const cover = Math.max(0, Math.min(1, (n - coverAt) * 4.5)) * Math.min(1, (y - 0.02) * 9)
           const lit = Math.pow(mu, 3)
           const cloud = new T.Color(1.15, 1.05, 1.12).lerp(new T.Color(2.6, 1.85, 1.2), lit)
           c.lerp(cloud, cover * 0.85)

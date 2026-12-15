@@ -5,9 +5,12 @@ import * as T from 'three'
 // distance, downtown's towers at their real bearings, and a far ground
 // plane that fades into the haze. Nothing here is walkable or collidable.
 
-// Game frame: x toward the south-west, z toward the north-west.
-const NORTH = new T.Vector2(-0.7727, 0.6347)
-const EAST = new T.Vector2(-0.6347, -0.7727)
+// Game frame at California: x toward the south-west, z toward the
+// north-west. Other stations pass their own north (the east axis is
+// north turned a right angle clockwise seen from above).
+const CALIFORNIA_NORTH = new T.Vector2(-0.7727, 0.6347)
+let NORTH = CALIFORNIA_NORTH
+let EAST = new T.Vector2(-0.6347, -0.7727)
 function bearing(deg: number) {
   const a = T.MathUtils.degToRad(deg)
   return new T.Vector2().addScaledVector(NORTH, Math.cos(a)).addScaledVector(EAST, Math.sin(a))
@@ -53,7 +56,10 @@ export function backdrop(
   tex: (name: string) => T.Texture | undefined,
   trees: [number, number, number, number][],
   skyline: { b0: number; b1: number; e1: number },
+  north: T.Vector2 = CALIFORNIA_NORTH,
 ) {
+  NORTH = north
+  EAST = new T.Vector2(-north.y, north.x)
   const group = new T.Group()
   scene.add(group)
 

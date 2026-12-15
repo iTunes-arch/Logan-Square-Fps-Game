@@ -11,7 +11,7 @@ correction, crop, slight contrast grade). The source photos are kept in
 | --- | --- | --- | --- |
 | Rules of Conduct poster (California poster cases and station house, Logan Square ad cases) | [CTA Rules of Conduct (37852315304).jpg](https://commons.wikimedia.org/wiki/File:CTA_Rules_of_Conduct_(37852315304).jpg) | Eric Fischer | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 | Stainless notice board (California poster cases, Logan Square ad cases) | [Board of various CTA signs (38389601672).jpg](https://commons.wikimedia.org/wiki/File:Board_of_various_CTA_signs_(38389601672).jpg) | Eric Fischer | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
-| Ventra fare machine fronts (California station house) | [CTA Ventra ticket vending machines (37921150402).jpg](https://commons.wikimedia.org/wiki/File:CTA_Ventra_ticket_vending_machines_(37921150402).jpg) | Eric Fischer | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| Ventra fare machine fronts (California and Western station houses) | [CTA Ventra ticket vending machines (37921150402).jpg](https://commons.wikimedia.org/wiki/File:CTA_Ventra_ticket_vending_machines_(37921150402).jpg) | Eric Fischer | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 
 These photos were used only as reference. The signs were redrawn, not copied:
 
@@ -32,5 +32,6 @@ affiliated with or endorsed by the CTA.
 
 ## Other sources
 
-See `tools/california/README.md` for the map data, survey references and
-procedural textures behind the California station.
+See `tools/california/README.md` and `tools/western/README.md` for the
+map data, survey references and procedural textures behind the elevated
+stations.

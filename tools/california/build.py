@@ -21,7 +21,16 @@ import city  # noqa: E402
 import json  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+# tools/western/build.py reuses this module with its own station, city,
+# name, output folder, sun and sky (see the overrides there).
+NAME = 'california'
 OUT = os.environ.get('OUT', os.path.join(ROOT, 'src', 'assets', 'california'))
+SCRATCH = '/tmp/claude-0/s/698955219873/scratchpad'
+GLASS = {'glass', 'doorglass'}
+# Lets light straight through in the bake (skylights).
+CLEAR = set()
+# Ground bounce, horizon and zenith colours of the bake sky.
+SKY = ((0.16, 0.13, 0.1), (0.86, 0.78, 0.7), (0.18, 0.34, 0.82))
 
 # Linear albedo used for bounce in the bake (and the preview).
 ALBEDO = {
@@ -80,9 +89,15 @@ def material(name):
     if name in EMIT:
         bsdf.inputs['Emission Color'].default_value = (*c, 1)
         bsdf.inputs['Emission Strength'].default_value = EMIT[name]
-    if name in ('glass', 'doorglass'):
+    if name in GLASS:
         bsdf.inputs['Transmission Weight'].default_value = 0.9
         bsdf.inputs['Roughness'].default_value = 0.05
+    if name in CLEAR:
+        nt = m.node_tree
+        out = nt.nodes.get('Material Output')
+        tr = nt.nodes.new('ShaderNodeBsdfTransparent')
+        tr.inputs['Color'].default_value = (0.92, 0.95, 0.96, 1)
+        nt.links.new(tr.outputs[0], out.inputs['Surface'])
     return m
 
 
@@ -108,11 +123,11 @@ def make_world(sc, strength=1.0):
     nt.links.new(bg.outputs[0], out.inputs[0])
     r = ramp.color_ramp
     r.elements[0].position = 0.0
-    r.elements[0].color = (0.16, 0.13, 0.1, 1)  # ground bounce
+    r.elements[0].color = (*SKY[0], 1)  # ground bounce
     r.elements[1].position = 0.5
-    r.elements[1].color = (0.86, 0.78, 0.7, 1)  # warm horizon haze
+    r.elements[1].color = (*SKY[1], 1)  # horizon haze
     e = r.elements.new(1.0)
-    e.color = (0.18, 0.34, 0.82, 1)  # zenith
+    e.color = (*SKY[2], 1)  # zenith
     bg.inputs['Strength'].default_value = strength
     return bg
 
@@ -151,13 +166,17 @@ def build_scene():
     count = city.build(k)
     print('city buildings', count)
     k.atlas = 'ground'
-    ax0, ax1, az0, az1 = APRON
     x0, x1, z0, z1 = city.EXTENT
     def uv(x, z):
         # Blender v runs up; the exporter flips it, so v = 1 lands on the
         # map's top row (+z).
         return ((x - x0) / (x1 - x0), (z - z0) / (z1 - z0))
-    for rx0, rx1, rz0, rz1 in ((x0, ax0, z0, z1), (ax1, x1, z0, z1), (ax0, ax1, z0, az0), (ax0, ax1, az1, z1)):
+    if APRON:
+        ax0, ax1, az0, az1 = APRON
+        rects = ((x0, ax0, z0, z1), (ax1, x1, z0, z1), (ax0, ax1, z0, az0), (ax0, ax1, az1, z1))
+    else:
+        rects = ((x0, x1, z0, z1),)
+    for rx0, rx1, rz0, rz1 in rects:
         pts = [(rx0, -0.13, rz0), (rx1, -0.13, rz0), (rx1, -0.13, rz1), (rx0, -0.13, rz1)]
         k.face('cityground', pts, (0, 1, 0), uv=[uv(p[0], p[2]) for p in pts])
     objs = k.build(sc.collection)
@@ -245,7 +264,7 @@ def preview(views, samples=24, res=(800, 450)):
     sc.cycles.use_denoising = True
     sc.render.resolution_x, sc.render.resolution_y = res
     sc.view_settings.view_transform = 'AgX'
-    out = os.environ.get('PREVIEW', '/tmp/claude-0/s/698955219873/scratchpad/preview')
+    out = os.environ.get('PREVIEW', os.path.join(SCRATCH, 'preview'))
     os.makedirs(out, exist_ok=True)
     for name in views:
         at, look = VIEWS[name]
@@ -329,7 +348,7 @@ def denoise(rgb):
     sc.render.compositor_denoise_device = 'CPU'
     sc.view_settings.view_transform = 'Standard'
     sc.render.image_settings.file_format = 'OPEN_EXR'
-    path = '/tmp/claude-0/s/698955219873/scratchpad/denoised.exr'
+    path = os.path.join(SCRATCH, 'denoised.exr')
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True, scene=sc.name)
     res = bpy.data.images.load(path)
@@ -402,13 +421,13 @@ def export(objs):
         if m.node_tree and 'LM' in m.node_tree.nodes:
             m.node_tree.nodes.remove(m.node_tree.nodes['LM'])
     select(objs)
-    path = os.path.join('/tmp/claude-0/s/698955219873/scratchpad', 'california-raw.glb')
+    path = os.path.join(SCRATCH, NAME + '-raw.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
                               export_texcoords=True, export_normals=True, export_materials='EXPORT',
                               export_extras=True, export_apply=True, export_yup=True)
     print('exported', path)
     import subprocess
-    out = os.path.join(OUT, 'california.glb')
+    out = os.path.join(OUT, NAME + '.glb')
     subprocess.run(['npx', '--yes', 'gltfpack@1.3.0', '-i', path, '-o', out, '-cc', '-kn', '-km', '-ke', '-kv',
                     '-vpf', '-vtf'], check=True, cwd=ROOT)
     print('packed', out, os.path.getsize(out))

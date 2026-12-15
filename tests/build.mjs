@@ -174,6 +174,12 @@ test('California ships its station model and lightmaps offline', () => {
     assert.match(sw, new RegExp('assets/' + name + '-[\\w-]+\\.(?:glb|webp|avif)'), name)
 })
 
+test('Western ships its station model and lightmaps offline', () => {
+  const sw = read('sw.js')
+  for (const name of ['western', 'lm-core', 'lm-far', 'lm-ground', 'skyline-c', 'deco-c'])
+    assert.match(sw, new RegExp('assets/' + name + '-[\\w-]+\\.(?:glb|webp|avif)'), name)
+})
+
 test('station switch and train ride overlay ship in the page', () => {
   const html = read('index.html')
   for (const id of ['station', 'fade', 'stamp', 'clock', 'unit'])

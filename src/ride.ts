@@ -8,12 +8,27 @@ import { stationIds, type StationId } from './level'
 // starts with the player inside the car as it pulls in.
 export const WAVES_PER_STOP = 5
 
-export function nextStation(id: StationId): StationId {
-  return stationIds[(stationIds.indexOf(id) + 1) % stationIds.length]
+// The line runs out and back: Logan Square → California → Western, then
+// back toward Logan Square. dir is +1 toward downtown, -1 back out.
+export function nextStation(id: StationId, dir = 1): { to: StationId; dir: number } {
+  const i = stationIds.indexOf(id)
+  if (i + dir < 0 || i + dir >= stationIds.length) dir = -dir
+  return { to: stationIds[i + dir], dir }
+}
+// Direction of travel of the run arriving here, without taking it.
+export function arrivingDir(id: StationId): number {
+  try {
+    const run = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Run | null
+    return run && run.to === id && run.dir ? run.dir : 1
+  } catch {
+    return 1
+  }
 }
 
 export interface Run {
   to: StationId
+  // +1 toward downtown, -1 back out (see nextStation).
+  dir?: number
   round: number
   kills: number
   hp: number

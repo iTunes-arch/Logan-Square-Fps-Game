@@ -34,15 +34,39 @@ STREETS = [
 EXTENT = (-200.0, 220.0, -190.0, 230.0)
 SIDEWALK = 1.8
 PARKWAY = 2.3
+# Commercial streets: storefronts, wide walks, lane paint, no parkway trees.
+SHOPS = ('Milwaukee', 'California')
+NO_TREES = ('Milwaukee',)
+CENTER = (0.0, 10.0)  # middle of the modelled blocks
+
+
+def skip(b):
+    # The station house is modelled in station.py.
+    return 'STATION' in (b.get('name') or '') or b['address'].startswith('2209 N CALIFORNIA')
+
+
+def adjust(ring):
+    return ring
+
+
+def reserved(x, z):
+    # Under and beside the viaduct: no street trees.
+    return abs(x) < 12 and -100 < z < 120
+
+
+def under(X, Z):
+    # Concrete apron under and around the viaduct (numpy arrays).
+    import numpy as np
+    return ((np.abs(X) < 11.8) | ((X < 19) & (X > -11.8) & (Z > -40) & (Z < 8.6))).astype(float)
 
 
 def load():
     d = json.load(open(DATA))
     out = []
     for b in d['buildings']:
-        if 'STATION' in (b.get('name') or '') or b['address'].startswith('2209 N CALIFORNIA'):
+        if skip(b):
             continue
-        ring = [(x + SHIFT, z) for x, z in b['ring']]
+        ring = adjust([(x + SHIFT, z) for x, z in b['ring']])
         out.append(dict(b, ring=ring))
     return out
 
@@ -174,11 +198,11 @@ def build(k, radius=230.0):
         ring = b['ring']
         cx = sum(p[0] for p in ring) / len(ring)
         cz = sum(p[1] for p in ring) / len(ring)
-        if math.hypot(cx, cz - 10) > radius:
+        if math.hypot(cx - CENTER[0], cz - CENTER[1]) > radius:
             continue
         s, H = height(b)
         st = style_for(b, rnd)
-        shop = st != 'garage' and near_street(ring, ('Milwaukee', 'California'), 9.0)
+        shop = st != 'garage' and near_street(ring, SHOPS, 9.0)
         facade(k, ring, H, s, st, shop)
         if st != 'garage':
             rooftop(k, ring, H, s, rnd)
@@ -302,7 +326,7 @@ def trees(seed=7):
     blds = load()
     out = []
     for (name, kind, off, w) in STREETS:
-        if name == 'Milwaukee':
+        if name in NO_TREES:
             continue
         for side in (-1, 1):
             d = side * (w / 2 + PARKWAY * 0.5)
@@ -316,8 +340,8 @@ def trees(seed=7):
                     continue
                 if near_corner(x, z, name):
                     continue
-                if abs(x) < 12 and -100 < z < 120:
-                    continue  # under and beside the viaduct
+                if reserved(x, z):
+                    continue
                 if inside_any(blds, x, z, 1.5):
                     continue
                 if rnd.random() < 0.18:
@@ -377,17 +401,17 @@ def splat(size=1024, extent=EXTENT):
         ok = np.isin(b, list(f)) | (np.isin(b - 1, list(f)) & np.isin(b + 1, list(f)))
         ad = np.abs(c - off)
         asph = np.maximum(asph, ok * np.clip((w / 2 - ad) / 0.15 + 0.5, 0, 1))
-        if name in ('Milwaukee', 'California'):
+        if name in SHOPS:
             walk = np.maximum(walk, ok * np.clip((w / 2 + 4.5 - ad) / 0.1, 0, 1))
         else:
             park = np.maximum(park, ok * np.clip((w / 2 + PARKWAY - ad) / 0.1, 0, 1))
             walk = np.maximum(walk, ok * np.clip((w / 2 + PARKWAY + SIDEWALK - ad) / 0.1, 0, 1))
     # Concrete apron under and around the viaduct.
-    under = ((np.abs(X) < 11.8) | ((X < 19) & (X > -11.8) & (Z > -40) & (Z < 8.6))).astype(float)
-    walk = np.maximum(walk, under)
+    under_ = under(X, Z)
+    walk = np.maximum(walk, under_)
     curb = np.clip(1 - asph, 0, 1)
     grass = np.clip(1 - walk, 0, 1)
-    parkway = park * (1 - asph) * (1 - under)
+    parkway = park * (1 - asph) * (1 - under_)
     r = asph
     g = np.clip(walk * curb - parkway, 0, 1)
     b = np.clip(grass * curb + parkway, 0, 1)

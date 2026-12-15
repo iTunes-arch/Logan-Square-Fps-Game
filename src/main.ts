@@ -10,7 +10,7 @@ import { halo, rnd } from './art'
 import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd, idle } from './actors'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
-import { WAVES_PER_STOP, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
+import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
 import { acoustics, type Acoustics } from './acoustics'
 import { touchControls } from './touch'
@@ -33,9 +33,11 @@ cam.rotation.order = 'YXZ'
 // one is downloaded and constructed.
 const stationId = chosenStation()
 const level: Station = (
-  stationId === 'california'
-    ? await import('./stations/california')
-    : await import('./stations/logan')
+  stationId === 'western'
+    ? await import('./stations/western')
+    : stationId === 'california'
+      ? await import('./stations/california')
+      : await import('./stations/logan')
 ).create(scene, render)
 const pass = level.pipeline
 const { walls, props, gate } = level
@@ -54,7 +56,7 @@ const walker = { gate: -1 }
 let vy = 0,
   onFloor = true,
   landing = 0
-const next = nextStation(stationId)
+const { to: next, dir: nextDir } = nextStation(stationId, arrivingDir(stationId))
 buildTrain(stationNames[next])
 pack()
 scene.add(train)
@@ -126,7 +128,7 @@ let room: Acoustics | undefined
 let noiseBed: AudioBuffer | undefined
 function initAudio() {
   ac ??= new AudioContext()
-  const outdoor = level.id === 'california'
+  const outdoor = level.id !== 'logan'
   room ??= acoustics(ac, outdoor)
   ambience ??= stationSound(ac, room.master, outdoor)
   if (!noiseBed) {
@@ -1192,6 +1194,7 @@ function trip() {
       leaving = true
       saveRun({
         to: next,
+        dir: nextDir,
         round,
         kills,
         hp,
@@ -1272,7 +1275,7 @@ function updateWave(dt: number) {
         fx(590, 114, 0.57, 0.063, true, 0.24)
       }
       e.g.visible = true
-      if (!survivors[e.target].hp)
+      if (!survivors[e.target]?.hp)
         e.target = survivors.findIndex((s) => s.hp > 0)
       const survivor = survivors[e.target]
       if (!survivor) {

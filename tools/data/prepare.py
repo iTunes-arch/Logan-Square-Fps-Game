@@ -1,10 +1,19 @@
-"""Convert City of Chicago building footprints to the California game frame."""
+"""Convert City of Chicago building footprints to a station's game frame.
+
+  python3 tools/data/prepare.py <raw building json> [california|western]
+"""
 import json, math, sys
 
-LAT0, LON0 = 41.921939, -87.69689
+STATIONS = {
+    # CTA stop coordinate (8pix-ypme) and the viaduct bearing there (xbyr-jnvx).
+    'california': (41.921939, -87.69689, 309.4),
+    'western': (41.916157, -87.687364, 309.9),
+}
+NAME = sys.argv[2] if len(sys.argv) > 2 else 'california'
+LAT0, LON0, _BEARING = STATIONS[NAME]
 KX = 111320 * math.cos(math.radians(LAT0))
 KY = 110950
-BEARING = math.radians(309.4)  # viaduct toward the northwest
+BEARING = math.radians(_BEARING)  # viaduct toward the northwest
 NW = (math.sin(BEARING), math.cos(BEARING))
 SW = (math.sin(BEARING - math.pi / 2), math.cos(BEARING - math.pi / 2))
 
@@ -38,7 +47,7 @@ def main(path):
             'north': [round(-NW[0] * 0 + SW[1], 4), round(NW[1], 4)],
             'buildings': out,
         },
-        open('tools/data/california-blocks.json', 'w'),
+        open(f'tools/data/{NAME}-blocks.json', 'w'),
         separators=(',', ':'),
     )
     print(len(out), 'footprints')

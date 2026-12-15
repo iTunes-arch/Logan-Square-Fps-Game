@@ -99,16 +99,18 @@ export interface Station {
   frame(f: Frame): void
 }
 
-export type StationId = 'logan' | 'california'
-export const stationIds: StationId[] = ['logan', 'california']
+export type StationId = 'logan' | 'california' | 'western'
+export const stationIds: StationId[] = ['logan', 'california', 'western']
 export const stationNames: Record<StationId, string> = {
   logan: 'Logan Square',
   california: 'California',
+  western: 'Western',
 }
 
+const known = (s: string | null): s is StationId => !!s && (stationIds as string[]).includes(s)
 export function chosenStation(): StationId {
   const q = new URLSearchParams(location.search).get('station')
-  if (q === 'logan' || q === 'california') return q
+  if (known(q)) return q
   const saved = localStorage.getItem('station')
-  return saved === 'california' ? 'california' : 'logan'
+  return known(saved) ? saved : 'logan'
 }
