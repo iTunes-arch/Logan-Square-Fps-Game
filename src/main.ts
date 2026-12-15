@@ -10,7 +10,7 @@ import { halo, rnd } from './art'
 import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd, idle } from './actors'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
-import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboard, seat } from './ride'
+import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboard, seat, fitted } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
 import { acoustics, type Acoustics } from './acoustics'
 import { touchControls } from './touch'
@@ -789,7 +789,7 @@ function blocked(x: number, z: number) {
     const open = doorsOpen()
     const here = carAt(train, player.x, player.z, open),
       there = carAt(train, x, z, open)
-    if (there >= 0) return here >= 0 && here !== there
+    if (there >= 0) return (here >= 0 && here !== there) || fitted(train, x, z)
     if (here >= 0 && !open) return true
   }
   if (level.outside(x, z, player.y)) return true
@@ -1207,7 +1207,8 @@ function trip() {
       fx(152, 45, 5, 0.56)
       fx(620, 85, 6, 0.73, true)
     }
-    carry(level.train.stop + 0.6 * t * t)
+    // Pull away gently (no jolt), then settle into steady acceleration.
+    carry(level.train.stop + (0.6 * t * t * t) / (t + 1))
     fade(T.MathUtils.smoothstep(timer, DEPART - 2.6, DEPART - 0.3))
     if (timer > DEPART && !leaving) {
       leaving = true
@@ -1419,8 +1420,10 @@ function play(dt: number) {
     (right || keys.has('KeyQ') || pad?.aim) && reload <= 0 ? 1 : 0,
     Math.min(1, dt * 18),
   )
-  walk(dt)
+  // Move the train (and whoever rides it) before placing the camera, so the
+  // view never trails the car by a frame.
   updateWave(dt)
+  walk(dt)
   if (mode !== 'play') return
   if (hp <= 0) {
     change('end')

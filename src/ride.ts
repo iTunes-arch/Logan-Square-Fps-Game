@@ -84,6 +84,23 @@ export function carAt(train: T.Object3D, x: number, z: number, doorsOpen: boolea
   return -1
 }
 
+// Seats and stanchions inside a car: the settees line the +x side between
+// the door bays, and poles stand in the aisle every 2.52 m (x ±0.63).
+export function fitted(train: T.Object3D, x: number, z: number) {
+  const lx = x - train.position.x,
+    rel = z - train.position.z
+  for (let n = 0; n < CARS; n++) {
+    const lz = rel - carCentre(n)
+    if (Math.abs(lz) > 7.3) continue
+    if (lx > 0.42 && Math.abs(Math.abs(lz) - 3.9) > 0.68) return true
+    for (let i = 0; i < 6; i++) {
+      const p = -6.35 + i * 2.52
+      if (Math.abs(lz - p) < 0.15 && Math.abs(Math.abs(lx) - 0.63) < 0.15) return true
+    }
+  }
+  return false
+}
+
 // Fully inside a car, clear of the doorways.
 export function aboard(train: T.Object3D, x: number, z: number) {
   const lx = x - train.position.x

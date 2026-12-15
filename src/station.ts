@@ -556,7 +556,24 @@ export function station(scene: T.Scene) {
   panel(s, name, 0, 5.45, 2.103, 3.65, 0.65)
   panel(s, name, 0, 6.89, 21.074, 2.56, 0.373, Math.PI)
   box(s, 0x071625, 0, 2, -81, 14, 9, 1)
-  box(s, 0x222633, 0, 1, 13.61, 14, 5, 0.3)
+  // End wall under the mezzanine between the tracks; the trains run on into
+  // two dark tunnels (lit by passing strip lights) instead of a wall.
+  box(s, 0x222633, 0, 1, 13.61, 6.6, 5, 0.3)
+  for (const k of [-1, 1]) {
+    const far = 13.6,
+      len = 120,
+      mid = far + len / 2
+    box(s, 0x15191e, k * 3.4, 1.2, mid, 0.2, 4.8, len)
+    box(s, 0x15191e, k * 6.75, 1.2, mid, 0.2, 4.8, len)
+    box(s, 0x101317, k * 5.05, 3.62, mid, 3.5, 0.16, len)
+    box(s, 0x1c2631, 4.99 * k, -1.05, mid + 4, 3.4, 0.4, len - 8)
+    for (const q of [-1, 1]) {
+      box(s, 0x555e65, 4.95 * k + q * 0.73, -0.69, mid + 4, 0.12, 0.2, len - 8)
+      box(s, silver, 4.95 * k + q * 0.73, -0.58, mid + 4, 0.075, 0.025, len - 8)
+    }
+    for (let z = far + 6; z < far + len; z += 9)
+      box(s, tubeLight, k * 6.6, 2.5, z, 0.05, 0.07, 1.4)
+  }
   // Kedzie stair between two working escalators, all inside the platform
   // edge (|x| 3.15), with walkable porches off the mezzanine beside them.
   const tread = STAIR * 2 + 0.04
