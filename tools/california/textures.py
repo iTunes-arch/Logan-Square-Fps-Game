@@ -67,6 +67,10 @@ def normal_from(h, strength):
     return np.stack([nx / l, ny / l, nz / l], -1)
 
 
+# Big colour maps are written as AVIF (4:4:4), the rest as WebP.
+AVIF = {'posters'}
+
+
 def save(name, color, normal=None, alpha=None):
     os.makedirs(OUT, exist_ok=True)
     c = np.clip(color, 0, 1)
@@ -75,8 +79,11 @@ def save(name, color, normal=None, alpha=None):
         mode = 'RGBA'
     else:
         mode = 'RGB'
-    Image.fromarray((c * 255 + 0.5).astype(np.uint8), mode).save(
-        os.path.join(OUT, name + '-c.webp'), quality=88, method=6)
+    img = Image.fromarray((c * 255 + 0.5).astype(np.uint8), mode)
+    if name in AVIF:
+        img.save(os.path.join(OUT, name + '-c.avif'), 'AVIF', quality=72, subsampling='4:4:4', speed=4)
+    else:
+        img.save(os.path.join(OUT, name + '-c.webp'), quality=88, method=6, exact=True)
     if normal is not None:
         n = normal * 0.5 + 0.5
         Image.fromarray((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGB').save(

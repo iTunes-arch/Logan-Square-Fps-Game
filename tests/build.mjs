@@ -58,7 +58,7 @@ test('offline cache includes all character and environment textures', () => {
     'heritage',
   ]) {
     const file = sw.match(
-      new RegExp('assets/' + key + '-[a-zA-Z0-9_-]+\\.webp'),
+      new RegExp('assets/' + key + '-[a-zA-Z0-9_-]+\\.(?:webp|avif)'),
     )?.[0]
     assert.ok(file && existsSync('dist/' + file), key)
   }
@@ -135,9 +135,10 @@ test('Blender scenery and cast keep their paired LODs and offline dependencies',
       for (const name of high) assert.ok(names.has(name + 'Far'), name)
     }
   }
+  // The KTX2 transcoder ships once, bundled next to the loader.
   for (const kind of ['js', 'wasm']) {
-    const file = 'basis/basis_transcoder.' + kind
-    assert.ok(sw.includes(file) && existsSync('dist/' + file))
+    const file = sw.match(new RegExp('assets/basis_transcoder-[\\w-]+\\.' + kind))?.[0]
+    assert.ok(file && existsSync('dist/' + file), kind)
   }
   assert.match(sw, /assets\/grain-[\w-]+\.ktx2/)
   for (const key of ['probe', 'hall'])
@@ -170,7 +171,7 @@ test('comparison is separate from the offline game and has nine real pairs', () 
 test('California ships its station model and lightmaps offline', () => {
   const sw = read('sw.js')
   for (const name of ['california', 'lm-core', 'lm-far', 'lm-ground'])
-    assert.match(sw, new RegExp('assets/' + name + '-[\\w-]+\\.(?:glb|webp)'), name)
+    assert.match(sw, new RegExp('assets/' + name + '-[\\w-]+\\.(?:glb|webp|avif)'), name)
 })
 
 test('station switch and train ride overlay ship in the page', () => {

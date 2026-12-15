@@ -4,8 +4,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import file from './depot.glb?url'
 import grain from './grain.ktx2?url'
-import hallURL from './hall.webp'
-import cube from './probe.webp'
+import hallURL from './hall.avif'
+import cube from './probe.avif'
 
 const library = new Map<string, T.BufferGeometry>()
 const kit = await new GLTFLoader()
@@ -27,7 +27,6 @@ sample.needsUpdate = true
 export const grainMap = { value: sample as T.Texture }
 export async function prepareFinish(renderer: T.WebGLRenderer) {
   const loader = new KTX2Loader()
-    .setTranscoderPath(import.meta.env.BASE_URL + 'basis/')
     .setWorkerLimit(1)
     .detectSupport(renderer)
   try {

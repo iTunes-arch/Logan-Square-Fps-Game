@@ -26,7 +26,7 @@ export default defineConfig({
         globIgnores: ['compare.html', 'comparison/**'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         globPatterns: [
-          '**/*.{js,css,html,woff2,png,glb,webp,ktx2,wasm,webmanifest}',
+          '**/*.{js,css,html,woff2,png,glb,webp,avif,ktx2,wasm,webmanifest}',
         ],
       },
     }),

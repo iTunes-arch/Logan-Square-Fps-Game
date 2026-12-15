@@ -20,12 +20,12 @@ import ventraURL from '../photos/ventra.webp'
 // brick station house on California Avenue, where the survivors wait
 // behind the turnstiles.
 
-const textures = import.meta.glob('../assets/california/tex/*.webp', {
+const textures = import.meta.glob('../assets/california/tex/*.{webp,avif}', {
   eager: true,
   query: '?url',
   import: 'default',
 }) as Record<string, string>
-const lightmaps = import.meta.glob('../assets/california/lm-*.webp', {
+const lightmaps = import.meta.glob('../assets/california/lm-*.avif', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -194,7 +194,8 @@ function load(name: string, color: boolean) {
   const key = name + (color ? '-c' : '-n')
   let t = sets.get(key)
   if (!t) {
-    const url = textures['../assets/california/tex/' + key + '.webp']
+    const base = '../assets/california/tex/' + key
+    const url = textures[base + '.avif'] ?? textures[base + '.webp']
     if (!url) return undefined
     t = loader.load(url)
     t.flipY = false
@@ -423,7 +424,7 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   const lightMap = (atlas: string) => {
     let t = lms.get(atlas)
     if (!t) {
-      const url = lightmaps['../assets/california/lm-' + atlas + '.webp']
+      const url = lightmaps['../assets/california/lm-' + atlas + '.avif']
       if (!url) return undefined
       t = loader.load(url)
       t.flipY = false

@@ -1,7 +1,7 @@
 import { registerFloor } from './reflection'
 import { polish } from './finish'
 import * as T from 'three'
-import atlasURL from './radiance.webp'
+import atlasURL from './radiance.avif'
 
 const size = 2048
 // BoxGeometry and PlaneGeometry both use four independent vertices per face.

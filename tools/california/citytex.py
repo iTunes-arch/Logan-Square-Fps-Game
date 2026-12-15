@@ -447,8 +447,8 @@ def ground(n=4096):
     patch = np.clip(noise(n, 48, seed=94) * 3 - 2.2, 0, 1).astype(np.float32)
     C = mix(C, C * 0.75, patch * asph)
     img = Image.fromarray((np.clip(C, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGB')
-    img.save(os.path.join(tx.OUT, 'cityground-c.webp'), quality=82, method=6)
-    print('wrote cityground', os.path.getsize(os.path.join(tx.OUT, 'cityground-c.webp')))
+    img.save(os.path.join(tx.OUT, 'cityground-c.avif'), 'AVIF', quality=65, subsampling='4:4:4', speed=4)
+    print('wrote cityground', os.path.getsize(os.path.join(tx.OUT, 'cityground-c.avif')))
 
 
 if __name__ == '__main__':

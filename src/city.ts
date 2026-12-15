@@ -1,6 +1,6 @@
 import * as T from 'three'
-import materials from './city.webp'
-import culture from './chicago.webp'
+import materials from './city.avif'
+import culture from './chicago.avif'
 import {
   texture,
   box,
