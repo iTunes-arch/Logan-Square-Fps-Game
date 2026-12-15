@@ -11,6 +11,24 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
   })
   frame.texture.colorSpace = T.SRGBColorSpace
   const shadows = contact(frame)
+  // The hands clear depth before the composite runs, so shade() keeps the
+  // station's eye depth (metres) for the ink lines.
+  const linear = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false })
+  linear.texture.minFilter = linear.texture.magFilter = T.NearestFilter
+  const linClip = new T.Vector2(0.04, 165)
+  const linPass = new FullScreenQuad(
+    new T.ShaderMaterial({
+      uniforms: { depth: { value: frame.depthTexture }, clip: { value: linClip } },
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: 'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `uniform sampler2D depth;uniform vec2 clip;varying vec2 p;
+      void main(){
+        float z=texture2D(depth,p).x*2.-1.;
+        gl_FragColor=vec4(2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x)),0.,0.,1.);
+      }`,
+    }),
+  )
   const pixel = new T.Vector2()
   // Threshold at reduced resolution, spread bright lamps over nearby pixels.
   const glow = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
@@ -45,17 +63,13 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       optical: { value: false },
       pixel: { value: pixel },
       aa: { value: true },
-      depth: { value: frame.depthTexture },
-      clip: { value: new T.Vector2(0.04, 165) },
+      depth: { value: linear.texture },
       ink: { value: 0.5 },
     },
     vertexShader: `varying vec2 coord;
   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom,depth;uniform bool optical;uniform vec2 pixel,clip;uniform bool aa;uniform float ink;
-   float eye(vec2 uv){
-     float z=texture2D(depth,uv).x*2.-1.;
-     return 2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x));
-   }
+    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom,depth;uniform bool optical;uniform vec2 pixel;uniform bool aa;uniform float ink;
+   float eye(vec2 uv){return texture2D(depth,uv).x;}
    // Stylised ink on depth breaks, shared with the daylight pipeline.
    float edges(vec2 uv){
      float d=eye(uv);
@@ -126,6 +140,7 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       )
       const { width, height } = renderer.domElement
       frame.setSize(width, height)
+      linear.setSize(width, height)
       shader.uniforms.optical.value = height >= 480
       if (height >= 480) {
         glow.setSize(Math.ceil(width / 5), Math.ceil(height / 5))
@@ -137,11 +152,14 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       renderer.clear()
     },
     shade(camera: T.PerspectiveCamera) {
-      shader.uniforms.clip.value.set(camera.near, camera.far)
+      linClip.set(camera.near, camera.far)
+      renderer.setRenderTarget(linear)
+      linPass.render(renderer)
+      renderer.setRenderTarget(frame)
       shadows(renderer, camera)
     },
     compositeCalls() {
-      return shader.uniforms.optical.value ? 3 : 1
+      return (shader.uniforms.optical.value ? 3 : 1) + 1
     },
     finish() {
       if (shader.uniforms.optical.value) {

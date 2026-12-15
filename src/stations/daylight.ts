@@ -16,8 +16,28 @@ export function daylight(
     type: T.HalfFloatType,
     depthBuffer: true,
   })
-  // Depth is kept as a texture for the ink-line pass in the composite.
+  // Depth is kept as a texture. The hands are drawn into the same frame
+  // after clearing depth, so shade() copies the scene's eye depth (metres)
+  // into linear first; the ink lines, sun shafts and occlusion read that.
   frame.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
+  const linear = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false })
+  linear.texture.minFilter = linear.texture.magFilter = T.NearestFilter
+  const linClip = new T.Vector2(0.04, 165)
+  const linPass = new FullScreenQuad(
+    new T.ShaderMaterial({
+      uniforms: { depth: { value: frame.depthTexture }, clip: { value: linClip } },
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: 'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `uniform sampler2D depth;uniform vec2 clip;varying vec2 p;
+      void main(){
+        float d=texture2D(depth,p).x;
+        float z=d*2.-1.;
+        float e=2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x));
+        gl_FragColor=vec4(d>.99999?6.e4:e,0.,0.,1.);
+      }`,
+    }),
+  )
   const half = () =>
     new T.WebGLRenderTarget(1, 1, {
       type: T.HalfFloatType,
@@ -34,7 +54,7 @@ export function daylight(
   const shaftShader = new T.ShaderMaterial({
     uniforms: {
       image: { value: frame.texture },
-      depth: { value: frame.depthTexture },
+      depth: { value: linear.texture },
       sun: { value: sunUV },
       aspect: { value: 1 },
     },
@@ -48,7 +68,7 @@ export function daylight(
       vec2 uv=p+dir*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
       vec3 sum=vec3(0.);float fall=1.;
       for(int i=0;i<22;i++){
-        float sky=step(.99999,texture2D(depth,uv).x);
+        float sky=step(6.e4,texture2D(depth,uv).x);
         vec2 off=(uv-sun)*vec2(aspect,1.);
         float near=exp(-dot(off,off)*5.);
         sum+=min(texture2D(image,uv).rgb,vec3(6.))*sky*near*fall;
@@ -81,6 +101,70 @@ export function daylight(
     }`,
   })
   const blur = new FullScreenQuad(blurShader)
+  // Ambient occlusion at half size (High and Ultra): view positions from
+  // depth, a 12-tap spiral within 0.75 m, then a depth-aware blur. The
+  // lightmaps already hold the static occlusion; this grounds what moves
+  // (the crowd, the train, props) and deepens contact in corners.
+  const aoRaw = half(),
+    aoSoft = half()
+  const projInfo = new T.Vector4()
+  const aoShader = new T.ShaderMaterial({
+    uniforms: {
+      depth: { value: linear.texture },
+      projInfo: { value: projInfo },
+      scale: { value: 1 },
+      texel: { value: new T.Vector2() },
+    },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader:
+      'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D depth;uniform vec4 projInfo;uniform vec2 texel;uniform float scale;varying vec2 p;
+    float eye(vec2 uv){return texture2D(depth,uv).x;}
+    vec3 pos(vec2 uv){float z=eye(uv);return vec3((uv*projInfo.xy+projInfo.zw)*z,-z);}
+    void main(){
+      if(eye(p)>5.e4){gl_FragColor=vec4(1.,5.e4,0.,1.);return;}
+      vec3 c=pos(p);
+      vec3 px=pos(p+vec2(texel.x,0.))-c,nx=c-pos(p-vec2(texel.x,0.));
+      vec3 py=pos(p+vec2(0.,texel.y))-c,ny=c-pos(p-vec2(0.,texel.y));
+      vec3 n=normalize(cross(abs(px.z)<abs(nx.z)?px:nx,abs(py.z)<abs(ny.z)?py:ny));
+      float r=.75*scale/(-c.z);// scale = P11 / 2
+      float spin=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.2832;
+      float sum=0.;
+      for(int i=0;i<12;i++){
+        float f=(float(i)+.5)/12.;
+        float a=spin+float(i)*2.3998;
+        vec2 o=vec2(cos(a)*projInfo.y/projInfo.x,sin(a))*r*f;
+        vec3 v=pos(p+o)-c;
+        float vv=dot(v,v);
+        sum+=max(0.,dot(v,n)+c.z*.002)/(vv+.01)*step(vv,.75*.75*2.);
+      }
+      float ao=max(0.,1.-sum*(2./12.)*.55);
+      ao=mix(ao,1.,smoothstep(28.,60.,-c.z));
+      gl_FragColor=vec4(ao,-c.z,0.,1.);
+    }`,
+  })
+  const aoPass = new FullScreenQuad(aoShader)
+  const aoBlurShader = new T.ShaderMaterial({
+    uniforms: { source: { value: aoRaw.texture }, texel: { value: new T.Vector2() } },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader:
+      'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D source;uniform vec2 texel;varying vec2 p;
+    void main(){
+      vec2 c=texture2D(source,p).rg;
+      float sum=0.,w=0.;
+      for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+        vec2 s=texture2D(source,p+vec2(float(x),float(y))*texel).rg;
+        float k=exp(-abs(s.g-c.g)*8./max(c.g,1.));
+        sum+=s.r*k;w+=k;
+      }
+      gl_FragColor=vec4(sum/w,c.g,0.,1.);
+    }`,
+  })
+  const aoBlur = new FullScreenQuad(aoBlurShader)
+  const aoStrength = { value: 0 }
   const pixel = new T.Vector2()
   const exposure = { value: 1.25 }
   const composite = new T.ShaderMaterial({
@@ -91,21 +175,19 @@ export function daylight(
       bloom: { value: glowB.texture },
       exposure,
       time: { value: 0 },
-      depth: { value: frame.depthTexture },
-      clip: { value: new T.Vector2(0.04, 165) },
+      depth: { value: linear.texture },
       pixel: { value: pixel },
       ink: { value: 0.6 },
       shafts: { value: shaftTarget.texture },
       shaftGain,
+      occlusion: { value: aoSoft.texture },
+      aoStrength,
     },
     vertexShader:
       'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `varying vec2 coord;
-    uniform sampler2D image,bloom,depth,shafts;uniform float exposure,time,ink,shaftGain;uniform vec2 clip,pixel;
-    float eye(vec2 uv){
-      float z=texture2D(depth,uv).x*2.-1.;
-      return 2.*clip.x*clip.y/(clip.y+clip.x-z*(clip.y-clip.x));
-    }
+    uniform sampler2D image,bloom,depth,shafts,occlusion;uniform float exposure,time,ink,shaftGain,aoStrength;uniform vec2 pixel;
+    float eye(vec2 uv){return min(texture2D(depth,uv).x,2000.);}
     // Stylised ink: darken where depth jumps relative to distance, so
     // silhouettes read like a painted illustration; fades out with range.
     float edges(vec2 uv){
@@ -145,6 +227,7 @@ export function daylight(
     }
     vec3 shade(vec2 uv){
       vec3 hdr=texture2D(image,uv).rgb*exposure;
+      hdr*=mix(1.,texture2D(occlusion,uv).r,aoStrength);
       hdr+=texture2D(bloom,uv).rgb*.07;
       hdr+=texture2D(shafts,uv).rgb*vec3(1.,.82,.6)*shaftGain;
       return grade(agx(hdr));
@@ -191,6 +274,7 @@ export function daylight(
   const fxaaQuad = new FullScreenQuad(fxaaShader)
   let fxaaOn = false
   let bloomOn = true
+  let aoOn = false
   return {
     exposure,
     begin(t: number, aa: boolean) {
@@ -204,10 +288,19 @@ export function daylight(
           frame.dispose()
         }
       }
+      if (linear.width !== width || linear.height !== height) linear.setSize(width, height)
       fxaaOn = aa && samples === 0
       if (fxaaOn && (ldr.width !== width || ldr.height !== height)) ldr.setSize(width, height)
       composite.uniforms.time.value = t % 100
       bloomOn = height > 500
+      aoOn = height > 700
+      aoStrength.value = aoOn ? 1 : 0
+      if (aoOn && (aoRaw.width !== Math.ceil(width / 2) || aoRaw.height !== Math.ceil(height / 2))) {
+        aoRaw.setSize(Math.ceil(width / 2), Math.ceil(height / 2))
+        aoSoft.setSize(aoRaw.width, aoRaw.height)
+        aoShader.uniforms.texel.value.set(1 / aoRaw.width, 1 / aoRaw.height)
+        aoBlurShader.uniforms.texel.value.set(1 / aoRaw.width, 1 / aoRaw.height)
+      }
       if (bloomOn) {
         glowA.setSize(Math.ceil(width / 4), Math.ceil(height / 4))
         glowB.setSize(glowA.width, glowA.height)
@@ -217,7 +310,23 @@ export function daylight(
       renderer.clear()
     },
     shade(camera: T.PerspectiveCamera) {
-      composite.uniforms.clip.value.set(camera.near, camera.far)
+      linClip.set(camera.near, camera.far)
+      // View ray per uv: x = (2u - 1) / P00, y = (2v - 1) / P11.
+      const e = camera.projectionMatrix.elements
+      projInfo.set(2 / e[0], 2 / e[5], -1 / e[0], -1 / e[5])
+      aoShader.uniforms.scale.value = e[5] / 2
+      // Before the hands clear depth: keep the scene's eye depth, and work
+      // out the occlusion while it is at hand.
+      const back = renderer.getRenderTarget()
+      renderer.setRenderTarget(linear)
+      linPass.render(renderer)
+      if (aoOn) {
+        renderer.setRenderTarget(aoRaw)
+        aoPass.render(renderer)
+        renderer.setRenderTarget(aoSoft)
+        aoBlur.render(renderer)
+      }
+      renderer.setRenderTarget(back)
       shaftGain.value = 0
       if (!sunDir || !bloomOn) return
       // Strongest looking toward the sun, gone when it is behind.
@@ -229,7 +338,7 @@ export function daylight(
       shaftGain.value = 0.55 * T.MathUtils.smoothstep(ahead, 0.05, 0.6)
     },
     compositeCalls() {
-      return (bloomOn ? 3 : 1) + (fxaaOn ? 1 : 0) + (shaftGain.value > 0 ? 1 : 0)
+      return (bloomOn ? 3 : 1) + (fxaaOn ? 1 : 0) + (shaftGain.value > 0 ? 1 : 0) + (aoOn ? 2 : 0) + 1
     },
     finish() {
       const u = blurShader.uniforms

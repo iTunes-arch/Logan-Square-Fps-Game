@@ -315,7 +315,8 @@ export function sunlight(scene: T.Scene, dir: T.Vector3, color: T.Color, strengt
           if (o instanceof T.InstancedMesh && !(o.material as T.Material).alphaTest) o.castShadow = true
         })
       }
-      const size = f.height > 700 ? 2048 : 1024
+      // Ultra (1080p) gets a 4096 map: 1.5 cm texels over the 60 m it covers.
+      const size = f.height > 1000 ? 4096 : f.height > 700 ? 2048 : 1024
       if (sun.shadow.mapSize.x !== size) {
         sun.shadow.mapSize.set(size, size)
         sun.shadow.map?.dispose()

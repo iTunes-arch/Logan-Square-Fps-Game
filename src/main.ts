@@ -105,6 +105,15 @@ for (const id of settings) {
     resize()
   }
 }
+// Recent large iPhones (6.1-inch Pro and up, 3x) start at Ultra; every
+// other device starts at High until the player picks a preset.
+if (
+  localStorage.getItem('quality') === null &&
+  /iPhone/.test(navigator.userAgent) &&
+  devicePixelRatio >= 3 &&
+  Math.max(screen.width, screen.height) >= 852
+)
+  input('quality').value = '1080'
 // Quality links apply to this launch and leave the saved preference intact.
 const options = new URLSearchParams(location.search)
 const requested = options.get('quality')
@@ -302,6 +311,10 @@ function burst(p: T.Vector3, n: number, color: number, size = 1) {
 const keys = new Set<string>(),
   player = v(),
   waypoint = v(),
+  // Scratch vectors for the walker loop: no garbage per enemy per frame.
+  scratchDelta = v(),
+  scratchOffset = v(),
+  scratchNext = v(),
   handBase = v(),
   handTilt = new T.Vector2(),
   ray = new T.Ray(),
@@ -1289,7 +1302,7 @@ function updateWave(dt: number) {
       const goal = close ? player : survivor.g.position
       const passage = laneX(e.passage)
       const dest = level.steer(p, e, passage, close, goal, waypoint)
-      const delta = dest.clone().sub(p)
+      const delta = scratchDelta.copy(dest).sub(p)
       delta.y = 0
       const facing = Math.atan2(delta.x, delta.z) - e.g.rotation.y
       e.g.rotation.y +=
@@ -1303,7 +1316,7 @@ function updateWave(dt: number) {
         const step = delta.normalize().multiplyScalar(dt * e.speed)
         for (const other of pool) {
           if (other === e || !other.g.visible || other.hp <= 0) continue
-          const offset = p.clone().sub(other.g.position)
+          const offset = scratchOffset.copy(p).sub(other.g.position)
           const gap = offset.length()
           if (gap < 0.54 && gap > 0.001)
             step.x += (offset.x / gap) * (0.54 - gap) * dt * 5
@@ -1316,7 +1329,7 @@ function updateWave(dt: number) {
         ) {
           step.x = T.MathUtils.clamp(passage - p.x, -dt * 2.5, dt * 2.5)
         }
-        const next = p.clone().add(step)
+        const next = scratchNext.copy(p).add(step)
         next.y = level.floor(next.x, next.z, p.y) + 0.68
         const cover = props.find(
           (obj) => obj.hp > 0 && obj.hit.distanceToPoint(next) < 0.19,
@@ -1681,16 +1694,7 @@ function tick(now: number) {
         canvas.height +
         'p'
       const next = input('adaptive').checked
-        ? T.MathUtils.clamp(
-            scale +
-              (med > 36 || sorted[Math.floor(0.95 * sorted.length)] > 49
-                ? -0.1
-                : med < 24 && sorted[Math.floor(0.95 * sorted.length)] < 34
-                  ? 0.05
-                  : 0),
-            0.74,
-            1,
-          )
+        ? adapt(med, sorted[Math.floor(0.95 * sorted.length)], now)
         : 1
       if (next !== scale) {
         scale = next
@@ -1730,6 +1734,29 @@ function tick(now: number) {
         frames <= 45 ? 'WARMING UP' : 'BENCHMARK   ' + (frames - 45) + ' / 120'
     }
   }
+}
+
+// Adaptive resolution. High and Ultra aim for 60 FPS (the phone's
+// target), Performance and Balanced for 30 (older laptops). A missed
+// budget drops the resolution at once; it climbs back only after a calm
+// spell that doubles after each drop (up to a minute), so a hot phone
+// settles on a size it can hold instead of see-sawing.
+let calmUntil = 0,
+  calm = 4000
+function adapt(med: number, p95: number, now: number) {
+  const fast = +input('quality').value >= 768
+  const budget = fast ? 1000 / 60 : 1000 / 30
+  const floor = fast ? 0.6 : 0.74
+  if (med > budget * 1.12 || p95 > budget * 1.7) {
+    calmUntil = now + calm
+    calm = Math.min(60000, calm * 2)
+    return Math.max(floor, scale - 0.08)
+  }
+  if (now > calmUntil && med < budget * 1.05 && p95 < budget * 1.3) {
+    calmUntil = now + 3000
+    return Math.min(1, scale + 0.04)
+  }
+  return scale
 }
 
 function ready() {
