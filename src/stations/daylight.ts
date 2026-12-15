@@ -176,6 +176,9 @@ export function daylight(
       exposure,
       time: { value: 0 },
       depth: { value: linear.texture },
+      // Depth after the first-person hands are drawn (cleared to 1 first):
+      // marks the gun so world-space ink, shafts and AO stay off it.
+      front: { value: frame.depthTexture },
       pixel: { value: pixel },
       ink: { value: 0.6 },
       shafts: { value: shaftTarget.texture },
@@ -186,7 +189,7 @@ export function daylight(
     vertexShader:
       'varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `varying vec2 coord;
-    uniform sampler2D image,bloom,depth,shafts,occlusion;uniform float exposure,time,ink,shaftGain,aoStrength;uniform vec2 pixel;
+    uniform sampler2D image,bloom,depth,front,shafts,occlusion;uniform float exposure,time,ink,shaftGain,aoStrength;uniform vec2 pixel;
     float eye(vec2 uv){return min(texture2D(depth,uv).x,2000.);}
     // Stylised ink: darken where depth jumps relative to distance, so
     // silhouettes read like a painted illustration; fades out with range.
@@ -225,17 +228,19 @@ export function daylight(
       c=c*c*(3.-2.*c)*.32+c*.68;
       return c;
     }
+    float hands(vec2 uv){return step(texture2D(front,uv).x,.99999);}
     vec3 shade(vec2 uv){
+      float held=hands(uv);
       vec3 hdr=texture2D(image,uv).rgb*exposure;
-      hdr*=mix(1.,texture2D(occlusion,uv).r,aoStrength);
+      hdr*=mix(1.,texture2D(occlusion,uv).r,aoStrength*(1.-held));
       hdr+=texture2D(bloom,uv).rgb*.07;
-      hdr+=texture2D(shafts,uv).rgb*vec3(1.,.82,.6)*shaftGain;
+      hdr+=texture2D(shafts,uv).rgb*vec3(1.,.82,.6)*shaftGain*(1.-.7*held);
       return grade(agx(hdr));
     }
     float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
     void main(){
       vec3 c=shade(coord);
-      c=mix(c,c*vec3(.22,.2,.2),edges(coord)*ink);
+      c=mix(c,c*vec3(.22,.2,.2),edges(coord)*ink*(1.-hands(coord)));
       vec2 v=coord*(1.-coord);
       c*=mix(.8,1.,smoothstep(0.,.06,v.x*v.y));
       // Ordered dither keeps the sky gradient free of bands.

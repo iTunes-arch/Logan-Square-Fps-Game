@@ -71,6 +71,22 @@ if (level.far) {
 hands.add(...guns.map((b) => b.g))
 lightHands(hands, render)
 const flash = halo(hands, 0, 0, 0, 0.48, 0.48, 0xffc46c)
+const scopeEl = el('scope')
+let scopeShown = -1
+// The full-screen scope: fades in at full aim, sways with fast turns,
+// breathing and recoil.
+function scopeView(a: number) {
+  if (Math.abs(a - scopeShown) > 0.002 || (a === 0) !== (scopeShown === 0)) {
+    scopeEl.style.opacity = a.toFixed(3)
+    scopeEl.style.visibility = a > 0 ? 'visible' : 'hidden'
+    scopeShown = a
+  }
+  if (a > 0) {
+    const dx = -3 * T.MathUtils.clamp(turn, -6, 6),
+      dy = 16 * kick + 1.6 * Math.sin(time * 1.4)
+    scopeEl.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`
+  }
+}
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 let scale = 1,
   redraw = true
@@ -544,6 +560,7 @@ function change(state: State) {
   const before = mode
   mode = state
   if (state !== 'play') ambience?.(false, 0, 0, 0)
+  if (state !== 'play') scopeView(0)
   release()
   dialog('')
   resize()
@@ -630,7 +647,7 @@ window.onblur = () => {
   if (!benchmark && mode === 'play') change('pause')
 }
 function look(dx: number, dy: number) {
-  const m = +input('sensitivity').value * 0.000365 * (1 - aim * 0.44)
+  const m = +input('sensitivity').value * 0.000365 * (1 - aim * Math.max(0.44, arsenal[weapon].zoom / 68))
   yaw -= dx * m
   pitch = T.MathUtils.clamp(pitch - dy * m, -1.36, 1.36)
 }
@@ -1477,8 +1494,14 @@ function play(dt: number) {
       Math.sin((Math.max(0, reload) * Math.PI) / reloadTotal) +
       Math.sin(Math.max(0, throwing) * Math.PI / 0.6) * 0.9 +
       0.83 * (switchTime / 0.25) ** 2
+  // Fully aimed through a scope, the scope view replaces the gun model.
+  const glass =
+    arsenal[weapon].sight?.kind === 'scope' && throwing <= 0
+      ? T.MathUtils.smoothstep(aim, 0.78, 0.97)
+      : 0
+  scopeView(glass)
   guns.forEach(({ g, pump }, i) => {
-    g.visible = i === weapon && throwing < 0.45
+    g.visible = i === weapon && throwing < 0.45 && glass < 0.98
     if (!g.visible) return
     const hold = arsenal[i].hold
     if (pump) {
@@ -1518,7 +1541,7 @@ function play(dt: number) {
   })
   level.handLight(player.x, player.y, player.z, handBase, handTilt)
   setBounce(handBase, kick, yaw, aim, handTilt.x, handTilt.y, pitch)
-  flash.visible = kick > 0.62
+  flash.visible = kick > 0.62 && glass < 0.5
   flash.position
     .copy(guns[weapon].g.position)
     .add(

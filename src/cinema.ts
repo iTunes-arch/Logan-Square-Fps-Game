@@ -64,11 +64,13 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
       pixel: { value: pixel },
       aa: { value: true },
       depth: { value: linear.texture },
+      // Depth after the hands draw: keeps world ink lines off the gun.
+      front: { value: frame.depthTexture },
       ink: { value: 0.5 },
     },
     vertexShader: `varying vec2 coord;
   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom,depth;uniform bool optical;uniform vec2 pixel;uniform bool aa;uniform float ink;
+    fragmentShader: `varying vec2 coord;uniform sampler2D image,bloom,depth,front;uniform bool optical;uniform vec2 pixel;uniform bool aa;uniform float ink;
    float eye(vec2 uv){return texture2D(depth,uv).x;}
    // Stylised ink on depth breaks, shared with the daylight pipeline.
    float edges(vec2 uv){
@@ -105,7 +107,7 @@ export function cinema(renderer: T.WebGLRenderer, scene: T.Scene) {
     vec2 gate=coord*(1.-coord);
     c*=mix(.87,1.02,smoothstep(.0,.047,gate.x*gate.y));
     c+=vec3(.009,.005,.002)*smoothstep(.45,.85,luma(c));
-    c=mix(c,c*vec3(.24,.21,.2),edges(coord)*ink);
+    c=mix(c,c*vec3(.24,.21,.2),edges(coord)*ink*(1.-step(texture2D(front,coord).x,.99999)));
     gl_FragColor=vec4(clamp(c,0.,1.),1.);
    }`,
   })

@@ -17,6 +17,40 @@
   </head>
   <body>
     <canvas id="world"></canvas>
+    <div id="scope" aria-hidden="true">
+      <svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="lens" r="0.5">
+            <stop offset="0.82" stop-color="#000" stop-opacity="0" />
+            <stop offset="0.95" stop-color="#05080c" stop-opacity="0.55" />
+            <stop offset="1" stop-color="#000" stop-opacity="0.95" />
+          </radialGradient>
+          <mask id="hole">
+            <rect x="-500" y="-500" width="1000" height="1000" fill="#fff" />
+            <circle r="44" fill="#000" />
+          </mask>
+        </defs>
+        <rect x="-500" y="-500" width="1000" height="1000" fill="#000" mask="url(#hole)" />
+        <circle r="44" fill="url(#lens)" />
+        <circle r="44" fill="none" stroke="#1d2328" stroke-width="1.2" />
+        <g class="reticle" stroke="#060606" fill="#060606">
+          <line x1="-44" y1="0" x2="-12" y2="0" stroke-width="1.5" />
+          <line x1="12" y1="0" x2="44" y2="0" stroke-width="1.5" />
+          <line x1="0" y1="12" x2="0" y2="44" stroke-width="1.5" />
+          <line x1="0" y1="-44" x2="0" y2="-12" stroke-width="0.6" />
+          <line x1="-12" y1="0" x2="12" y2="0" stroke-width="0.16" />
+          <line x1="0" y1="-12" x2="0" y2="12" stroke-width="0.16" />
+          <g stroke="none">
+            <circle cx="-4" r="0.42" /><circle cx="-8" r="0.42" />
+            <circle cx="4" r="0.42" /><circle cx="8" r="0.42" />
+            <circle cy="4" r="0.42" /><circle cy="8" r="0.42" />
+            <circle cy="-4" r="0.42" /><circle cy="-8" r="0.42" />
+          </g>
+        </g>
+        <circle class="dot" r="0.55" fill="#ff2a12" />
+        <path d="M-30 -30 A42 42 0 0 1 22 -37" fill="none" stroke="#bcd6ff" stroke-opacity="0.08" stroke-width="3" />
+      </svg>
+    </div>
     <div id="vignette"></div>
     <div id="stamp"><span id="clock">----</span><span id="unit"></span></div>
     <section id="hud" hidden>

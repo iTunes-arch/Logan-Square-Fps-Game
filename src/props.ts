@@ -119,7 +119,7 @@ export function setBounce(
     // The guns sit in view space; turn the environment with the camera.
     // (three applies the inverse of this rotation to the lookup vector.)
     handsScene.environmentRotation.set(-pitch, -yaw, 0, 'YXZ')
-    handsScene.environmentIntensity = 0.75 * lum
+    handsScene.environmentIntensity = 0.55 * lum
     key.color.setRGB(light.value.x, light.value.y, light.value.z)
     key.intensity = 2.2
     key.position.copy(sky.value).multiplyScalar(2)
@@ -241,28 +241,51 @@ function finishMaterial(scoped: boolean) {
           vec3 w=pow(abs(n0),vec3(4.));
           ftex=(grain(vec2(q.z,q.y+.3*q.x),tile)*w.x+grain(vec2(q.z,q.x),tile)*w.y+grain(q.xy,tile)*w.z)/max(.01,w.x+w.y+w.z);
         }
+        // Real-world albedos: walnut, parkerized steel, flat dark earth and
+        // olive drab polymer stay dark; the atlas only adds grain and wear.
+        float g=clamp(dot(ftex,vec3(.3,.5,.2))*2.2,.4,1.6);
         vec3 fb=ftex;
-        if(fid==0.)fb*=vec3(1.35,1.56,1.55);
-        if(fid==1.)fb=vec3(.055,.06,.068)*(.7+ftex.g*2.);
+        if(fid==0.)fb=vec3(.13,.058,.028)*(.5+ftex.r*1.25);
+        if(fid==1.)fb=vec3(.07,.073,.08)*(.75+.35*g);
         if(fid==2.)fb*=vec3(.64,.68,.72);
         if(fid==3.)fb*=vec3(.57,.66,.68);
         if(fid==4.)fb=vec3(.8,.58,.26)*(.75+ftex.g);
-        if(fid==5.)fb=vec3(.032,.033,.035)*(.8+ftex.g*1.5);
-        if(fid==6.)fb=vec3(.62,.63,.64)*(.85+ftex.g*.6);
+        if(fid==5.)fb=vec3(.034,.035,.038)*(.8+.3*g);
+        if(fid==6.)fb=vec3(.46,.465,.48)*(.85+.15*g);
         if(fid==7.)fb=vec3(.83,.81,.63);
-        if(fid==8.)fb*=vec3(2.35,1.95,1.42);
-        if(fid==9.)fb*=vec3(1.25,1.42,.98);
+        if(fid==8.)fb=vec3(.27,.21,.14)*(.82+.2*g);
+        if(fid==9.)fb=vec3(.075,.085,.055)*(.82+.2*g);
         diffuseColor.rgb=min(fb,vec3(.92));`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `float wear=clamp(ftex.g*3.,0.,1.);
-        float roughnessFactor=fid==0.?.62:fid==1.?.34-.12*wear:fid==2.?.7:fid==3.?.86:fid==4.?.3:fid==5.?.5-.14*wear
-          :fid==6.?.22:fid==7.?.45:fid==8.?.58:.62;`,
+        float roughnessFactor=fid==0.?.5-.1*wear:fid==1.?.46-.14*wear:fid==2.?.7:fid==3.?.86:fid==4.?.3:fid==5.?.62-.16*wear
+          :fid==6.?.3:fid==7.?.45:fid==8.?.7-.12*wear:.72-.12*wear;`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
         'float metalnessFactor=fid==1.||fid==4.||fid==6.?1.:0.;',
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        // Edge wear: the bevels bend the normal quickly across a few
+        // millimetres, so curvature (normal change per metre on screen)
+        // finds them. Bluing and paint rub through to bright steel there,
+        // polymer and wood polish lighter.
+        {
+          float curv=length(fwidth(normal))/max(length(fwidth(vViewPosition)),1e-6);
+          float edge=smoothstep(110.,380.,curv)*clamp(.35+ftex.g*2.5,0.,1.);
+          if(fid==1.||fid==5.){
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.43,.45),edge*.8);
+            metalnessFactor=mix(metalnessFactor,1.,edge);
+            roughnessFactor=mix(roughnessFactor,.24,edge);
+          }else if(fid==0.||fid==8.||fid==9.){
+            diffuseColor.rgb*=1.+edge*.7;
+            roughnessFactor=mix(roughnessFactor,.4,edge);
+          }
+        }`,
       )
       .replace(
         '#include <aomap_fragment>',

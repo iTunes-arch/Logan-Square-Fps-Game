@@ -915,3 +915,19 @@ body.touch main {
     background: #ffb00033;
   }
 }
+
+/* Full-screen rifle scope, shown when a scoped gun is fully aimed. */
+#scope {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity, transform;
+}
+#scope svg {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+}
