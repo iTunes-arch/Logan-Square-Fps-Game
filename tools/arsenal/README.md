@@ -1,7 +1,9 @@
 # Arsenal
 
-Original first-person weapons, built in Blender from side profiles, rails,
-tubes and boxes with bevels and baked ambient occlusion.
+Original first-person weapons, built in Blender from side profiles (corners
+rounded by `fillet`), bent bars (`pipe`), pins, rails, tubes and boxes with
+bevels and baked ambient occlusion. Iron-sighted guns cut their stocks
+closer (`Gun(name, cut=...)`) so the comb never fills the aimed view.
 
 | Step | Command | Output |
 | --- | --- | --- |
