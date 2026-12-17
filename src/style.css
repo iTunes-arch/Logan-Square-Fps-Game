@@ -910,6 +910,14 @@ body.touch main {
   cursor: pointer;
   animation: buildPulse 1.2s ease-in-out infinite alternate;
 }
+#offline-status {
+  margin: 4px 0 0;
+  color: #cbd8e6;
+  font: 11px 'Roboto Mono', 'DejaVu Sans Mono', monospace;
+}
+#offline-status[data-state='ready'] {
+  color: #3ddc84;
+}
 @keyframes buildPulse {
   to {
     background: #ffb00033;

@@ -16,11 +16,23 @@ const build = {
   id: (process.env.GITHUB_SHA || git('rev-parse HEAD') || 'dev').slice(0, 7),
   time: git('log -1 --format=%cI') || new Date().toISOString(),
 }
+// The active worker answers only after Workbox has finished installing the
+// full campaign cache. A page running an older build cannot claim readiness
+// just because a different worker is active.
+const offlineStatusScript = `offline-status-${build.id}.js`
 const stamp: Plugin = {
   name: 'build-stamp',
   apply: 'build',
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) })
+    this.emitFile({
+      type: 'asset',
+      fileName: offlineStatusScript,
+      source: `self.addEventListener('message', e => {
+        if (e.data?.type === 'LOGAN_OFFLINE_VERSION')
+          e.ports[0]?.postMessage(${JSON.stringify(build.id)});
+      });`,
+    })
   },
 }
 
@@ -51,10 +63,11 @@ export default defineConfig({
         })),
       },
       workbox: {
+        importScripts: [offlineStatusScript],
         // Let direct links reach the separate screenshot gallery after the
         // game has installed its app-shell navigation handler.
         navigateFallbackDenylist: [/\/compare\.html(?:\?|$)/],
-        globIgnores: ['compare.html', 'comparison/**'],
+        globIgnores: ['compare.html', 'comparison/**', 'offline-status-*.js'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         globPatterns: [
           '**/*.{js,css,html,woff2,png,glb,webp,avif,ktx2,wasm,webmanifest}',

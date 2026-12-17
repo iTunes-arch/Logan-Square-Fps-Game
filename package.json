@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/*.mjs"
+    "test": "node --test tests/*.mjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
+    "playwright": "1.66.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

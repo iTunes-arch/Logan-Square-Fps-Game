@@ -8,6 +8,9 @@ declare const __BUILD__: { id: string; time: string }
 
 const build = typeof __BUILD__ === 'undefined' ? { id: 'dev', time: '' } : __BUILD__
 let badge: HTMLButtonElement | null = null
+let offline: HTMLElement | null = null
+let offlineStarted = false
+let offlineProbe = 0
 let ready = false
 let newer = ''
 let reg: ServiceWorkerRegistration | undefined
@@ -60,8 +63,91 @@ export async function checkVersion() {
   }
 }
 
-export function versionBadge(node: HTMLButtonElement) {
+const offlineLabels = {
+  preparing: 'Preparing all three stations for offline play…',
+  ready: 'Offline ready · all three stations',
+  update: 'Offline pack belongs to a different build. Reload online to sync.',
+  unavailable: 'Offline pack not ready. Reopen online to retry.',
+} as const
+
+function showOffline(state: keyof typeof offlineLabels) {
+  if (!offline) return
+  offline.hidden = false
+  offline.dataset.state = state
+  offline.textContent = offlineLabels[state]
+}
+
+function checkOffline() {
+  if (!reg) return
+  const probe = ++offlineProbe
+  const worker = reg.active
+  if (!worker || worker.state !== 'activated') {
+    showOffline(reg.installing || reg.waiting ? 'preparing' : 'unavailable')
+    return
+  }
+  if (reg.installing) {
+    showOffline('preparing')
+    return
+  }
+  const channel = new MessageChannel()
+  const timeout = window.setTimeout(() => {
+    channel.port1.close()
+    if (probe === offlineProbe) showOffline('update')
+  }, 2000)
+  channel.port1.onmessage = (event) => {
+    window.clearTimeout(timeout)
+    channel.port1.close()
+    if (probe === offlineProbe) showOffline(event.data === build.id ? 'ready' : 'update')
+  }
+  worker.postMessage({ type: 'LOGAN_OFFLINE_VERSION' }, [channel.port2])
+}
+
+// Let the station's foreground assets load and its first frame run before
+// fetching the full offline pack. Skip this during device benchmarks.
+export function prepareOffline() {
+  if (import.meta.env.DEV || offlineStarted) return
+  offlineStarted = true
+  if (!('serviceWorker' in navigator)) return showOffline('unavailable')
+  showOffline('preparing')
+  window.setTimeout(() => {
+    apply = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        ready = true
+        show('ready')
+        checkOffline()
+      },
+      onRegisteredSW(_url, r) {
+        reg = r
+        if (!r) return showOffline('unavailable')
+        const watch = (worker: ServiceWorker | null) => {
+          worker?.addEventListener('statechange', () => {
+            if (worker.state === 'redundant' && !r.active) showOffline('unavailable')
+            else checkOffline()
+          })
+        }
+        watch(r.installing)
+        watch(r.waiting)
+        watch(r.active)
+        r.addEventListener('updatefound', () => {
+          watch(r.installing)
+          checkOffline()
+        })
+        checkOffline()
+        checkVersion()
+      },
+      onRegisterError() {
+        showOffline('unavailable')
+      },
+    })
+    navigator.serviceWorker.addEventListener('controllerchange', checkOffline)
+    addEventListener('online', checkOffline)
+  }, 750)
+}
+
+export function versionBadge(node: HTMLButtonElement, offlineStatus: HTMLElement) {
   badge = node
+  offline = offlineStatus
   node.addEventListener('click', () => {
     if (!ready) return
     node.disabled = true
@@ -69,17 +155,6 @@ export function versionBadge(node: HTMLButtonElement) {
     if (apply) apply(true)
     else location.reload()
   })
-  if (!import.meta.env.DEV && 'serviceWorker' in navigator)
-    apply = registerSW({
-      immediate: true,
-      onNeedRefresh() {
-        ready = true
-        show('ready')
-      },
-      onRegisteredSW(_url, r) {
-        reg = r
-      },
-    })
   addEventListener('online', checkVersion)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkVersion()

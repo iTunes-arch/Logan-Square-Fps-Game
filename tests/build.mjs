@@ -185,3 +185,14 @@ test('station switch and train ride overlay ship in the page', () => {
   for (const id of ['station', 'fade', 'stamp', 'clock', 'unit'])
     assert.ok(html.includes('id="' + id + '"'), id)
 })
+
+test('offline readiness belongs to the worker for this build', () => {
+  const { id } = JSON.parse(read('version.json'))
+  const file = 'offline-status-' + id + '.js'
+  assert.ok(read('sw.js').includes('importScripts("' + file + '")'))
+  assert.ok(read(file).includes('LOGAN_OFFLINE_VERSION'))
+  assert.ok(read(file).includes(JSON.stringify(id)))
+  assert.match(read('index.html'), /id="offline-status"/)
+  for (const station of ['logan', 'california', 'western'])
+    assert.match(read('sw.js'), new RegExp('assets/' + station + '-[\\w-]+\\.js'))
+})

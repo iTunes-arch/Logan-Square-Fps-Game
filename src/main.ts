@@ -16,8 +16,11 @@ import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboa
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
 import { acoustics, type Acoustics } from './acoustics'
 import { touchControls } from './touch'
-import { versionBadge, checkVersion } from './version'
-versionBadge(document.getElementById('build') as HTMLButtonElement)
+import { versionBadge, checkVersion, prepareOffline } from './version'
+versionBadge(
+  document.getElementById('build') as HTMLButtonElement,
+  document.getElementById('offline-status')!,
+)
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const canvas = el('world') as HTMLCanvasElement
@@ -525,6 +528,9 @@ function spawn() {
   })
 }
 function reset() {
+  leaving = called = false
+  train.visible = true
+  flankIn = 0
   walker.gate = -1
   gates.reset()
   vy = landing = 0
@@ -549,7 +555,10 @@ function reset() {
     e.g.visible = false
     e.fall = e.hp = 0
   }
-  for (const s of survivors) {
+  for (const [i, s] of survivors.entries()) {
+    s.g.position.fromArray(level.survivors[i])
+    s.g.rotation.set(0, Math.PI, 0)
+    s.g.userData.riding = false
     s.hp = 100
     s.fear = 0
     s.g.userData.stress = 0
@@ -2057,8 +2066,6 @@ function ready() {
   // Arriving by train: straight back into the run, no title screen.
   if (run && !benchmark) {
     change('play')
-    document.documentElement.classList.remove('arriving')
-    return
   }
   document.documentElement.classList.remove('arriving')
   if (benchmark) {
@@ -2070,7 +2077,9 @@ function ready() {
     yaw = level.benchmark.yaw
     pitch = level.benchmark.pitch
   }
+  last = performance.now()
   requestAnimationFrame(tick)
+  if (!benchmark) prepareOffline()
 }
 Promise.all([portraits, modelsReady, level.ready])
   .catch((err) => console.error(err))

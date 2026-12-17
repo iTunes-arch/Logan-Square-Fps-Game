@@ -35,7 +35,9 @@ A 192-sample station bake, separate reflection probes at each level, tile relief
 
 ## Development
 
-Use Node 24. Run `npm ci`, then `npm run dev`. Follow the printed URL including `/Logan-Square-Fps-Game/`. Run `npm run build && npm test` for type checks, production bundling and Pages/PWA checks. Run `npm run preview` to serve dist. With localhost or HTTPS, load once online, wait for the service worker to activate, then reload offline.
+Use Node 24. Run `npm ci`, then `npm run dev`. Follow the printed URL including `/Logan-Square-Fps-Game/`. Run `npm run build && npm test` for type checks, production bundling and Pages/PWA checks. Run `npm run preview` to serve dist. For offline play, open the game once on localhost or HTTPS while online and stay on the page until **Offline ready · all three stations** appears. The download starts after the station loads and saves the full campaign (about 51 MiB). You can then reload offline and take the train between stations. On a new build, wait for its offline pack again; clearing site data removes the pack.
+
+To verify real play and offline station arrivals in Chromium, run `npx playwright install --only-shell chromium` once, then `npm run test:browser` after the build. The browser test takes a saved run into California and Western with the network disabled and checks that the arrival reaches open doors with progress intact.
 
 Open the benchmark link above in the foreground. It stages wave one at the stairs, disables adaptive scaling for this launch, warms up for 45 frames and measures the next 120. Add `&quality=high` or `&quality=ultra` to the benchmark URL for the higher settings. In normal play, enable Frame statistics in Settings to follow the rolling median and P95. See [AGENTS.md](AGENTS.md) for hardware targets.
 
