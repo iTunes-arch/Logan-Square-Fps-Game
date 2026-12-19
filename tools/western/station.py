@@ -257,6 +257,12 @@ def platform(k, s):
 
 
 # ------------------------------------------------------------------- canopy
+# Signs and arrival boards hung from the canopy's column-line beams
+# (California reuses this canopy with its own).
+SIGNS = ((-6.8, 1), (-60.0, 1), (8.6, 2), (-33.0, 2))
+TRACKERS = (-20.3, -78.5)
+
+
 def column_xs():
     return (-5.35, 5.35)
 
@@ -332,17 +338,18 @@ def canopy(k):
         y = roof_y(x) - 0.62
         for zz in rz[1:-1:2]:
             k.cyl('black', (x, roof_y(x) - 0.3, zz), (x, y + 0.06, zz), 0.008, 5)
-        k.box('alu', (x - 0.09, y, PLAT[0] + 2), (x + 0.09, y + 0.07, PLAT[1] - 1))
-        k.box('ledstrip', (x - 0.07, y - 0.004, PLAT[0] + 2), (x + 0.07, y, PLAT[1] - 1))
+        la, lb = max(PLAT[0], z0) + 2, min(PLAT[1], z1) - 1
+        k.box('alu', (x - 0.09, y, la), (x + 0.09, y + 0.07, lb))
+        k.box('ledstrip', (x - 0.07, y - 0.004, la), (x + 0.07, y, lb))
         for zz in rz[2:-1:4]:
             xs_ = s * 5.35
             k.box('black', (xs_ - 0.09, roof_y(xs_) - 0.62, zz + 1.0), (xs_ + 0.09, roof_y(xs_) - 0.35, zz + 1.3))
             k.lathe('black', (xs_, roof_y(xs_) - 0.36, zz - 1.0), [(0.0, 0.0), (0.06, 0.0), (0.07, -0.08), (0.05, -0.14), (0.0, -0.15)], 10)
         yh = roof_y(s * 5.35) - 0.36
-        for zz, row in ((-6.8, 1), (-60.0, 1), (8.6, 2), (-33.0, 2)):
+        for zz, row in SIGNS:
             cal.hang_sign(k, s * 5.35, yh, zz, row)
-        cal.tracker(k, s * 5.35, yh, -20.3)
-        cal.tracker(k, s * 5.35, yh, -78.5)
+        for zz in TRACKERS:
+            cal.tracker(k, s * 5.35, yh, zz)
 
 
 def rib(k, z, xs, heavy):

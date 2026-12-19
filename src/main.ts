@@ -11,6 +11,8 @@ import { buildTrain, train, openDoors } from './train'
 import { person, animate, crowd } from './actors'
 import { survivor, pose } from './survivors'
 import { navGrid } from './nav'
+import { flock } from './birds'
+import { skyLife } from './skylife'
 import { chosenStation, stationIds, stationNames, type Station } from './level'
 import { WAVES_PER_STOP, arrivingDir, nextStation, saveRun, takeRun, carAt, aboard, seat, fitted } from './ride'
 import { impacts, boxNormal, boxSurface, type Surface } from './impacts'
@@ -100,7 +102,28 @@ const { to: next, dir: nextDir } = nextStation(stationId, arrivingDir(stationId)
 const finalStop = stationIds.indexOf(stationId) === stationIds.length - 1 && arrivingDir(stationId) > 0
 buildTrain(stationNames[next])
 pack()
+// Express trains run through on the far track during the waves, at the
+// elevated stations (a copy of the station's train, turned round).
+const express = level.id === 'logan' ? null : train.clone(true)
+let expressAt = 22 + rnd() * 18
+if (express) {
+  express.rotation.y = Math.PI
+  express.visible = false
+  scene.add(express)
+}
 scene.add(train)
+// Smoke from fires across the neighbourhood and a circling helicopter,
+// seen from the elevated stations.
+const city =
+  level.id === 'logan'
+    ? null
+    : skyLife(scene, new T.Vector3(0, 0, level.train.stop), [
+        [-160, level.train.stop - 140],
+        [240, level.train.stop + 90],
+        [-120, level.train.stop + 260],
+      ])
+// Pigeons over the elevated stations.
+const pigeons = level.id === 'logan' ? null : flock(scene, new T.Vector3(0, level.train.y + 1.5, level.train.stop - 12), 20)
 train.position.set(level.train.x, level.train.y, level.train.title)
 level.attach({ train, gates })
 if (level.far) {
@@ -1103,6 +1126,7 @@ function shoot() {
   const spec = arsenal[weapon]
   ammo[weapon]--
   shot = spec.delay
+  pigeons?.scare(0.5)
   // Gunfire carries: the hot-tempered ones nearby come for the shooter.
   let hunting = pool.filter((e) => e.hp > 0 && e.g.visible && e.alert > 0).length
   for (const e of pool)
@@ -1286,6 +1310,7 @@ function bullet(
 // A grenade or shell went off: hurt and throw back everything in range,
 // break props, shake the view and boom through the station.
 function onBlast(b: Blast) {
+  pigeons?.scare(1)
   const eye = cam.position
   const d = b.at.distanceTo(eye)
   blastNear = T.MathUtils.clamp(1 - d / 18, 0.12, 1)
@@ -1678,8 +1703,32 @@ function updateWave(dt: number) {
     }
   }
 }
+function runExpress(dt: number) {
+  if (!express) return
+  if (!express.visible) {
+    expressAt -= dt
+    if (expressAt <= 0 && phase === 'defend') {
+      express.visible = true
+      express.position.set(-level.train.x, level.train.y, level.train.stop + 280)
+      // Horn far off, then the roar as it sweeps through the station.
+      fx(311, 311, 1.1, 0.05, false, 6)
+      fx(392, 392, 1.1, 0.04, false, 6)
+      fx(75, 42, 9, 0.32, true, 11)
+      fx(1500, 300, 7, 0.06, true, 12)
+    }
+    return
+  }
+  express.position.z -= dt * 19
+  if (express.position.z < level.train.stop - 300) {
+    express.visible = false
+    expressAt = 45 + rnd() * 35
+  }
+}
 function play(dt: number) {
   gates.tick(dt)
+  runExpress(dt)
+  pigeons?.tick(dt)
+  city?.tick(dt, cam)
   shot -= dt
   hit -= dt
   damage = Math.max(0, damage - dt * 1.9)
@@ -1931,6 +1980,8 @@ function tick(now: number) {
     endT += dt
     updateWave(dt)
     endingCamera(endT)
+    pigeons?.tick(dt)
+    city?.tick(dt, cam)
   } else {
     const lastCab = train.position.z
     play(dt)

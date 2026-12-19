@@ -118,8 +118,8 @@ const masonry = [HOUSE, inset(HOUSE, 0.42)].flatMap((ring) => {
 const glazed = (set: string, tile: number | [number, number], rough: number): Spec => ({ set, tile, rough })
 const WESTERN: Record<string, Spec> = {
   ...SPECS,
-  // The 2001 rebuild: dark green-grey viaduct steel, white canopy steel.
-  steel: { set: 'paint', tile: 2, color: 0x3f4d4a, rough: 0.5 },
+  // CTA's butterscotch viaduct steel (repainted 2014-15), white canopy steel.
+  steel: { set: 'paint', tile: 2, color: 0xcf9f3a, rough: 0.5 },
   canopysteel: { set: 'paint', tile: 2, color: 0xf0f0ee, rough: 0.4 },
   alu: { set: 'brushed', tile: 1, color: 0xc9ccce, rough: 0.3, metal: 1 },
   roof: { set: 'seam', tile: 1.8, color: 0xe6e8e6, rough: 0.5 },

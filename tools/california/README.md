@@ -14,8 +14,12 @@ Requirements: Python 3.13 with the `bpy` wheel (Blender 5.3 as a module,
 
 - `kit.py`: mesh helpers. Geometry is authored in game coordinates and
   merged per material, per lightmap atlas and per breakable prop.
-- `station.py`: viaduct, track, side platforms, canopy, stairs, station
-  house and the apron under the tracks.
+- `station.py`: viaduct, track (shared with Western: running rails, inner
+  guard rails, outer guard timbers, tie plates near the station, third rail
+  on insulators under its cover board), side platforms, stairs, station
+  house and the apron under the tracks. The canopy is Western's
+  (`wide_canopy` runs `tools/western/station.py`'s `canopy` over
+  `WIDE_CANOPY`); `src/stations/california.ts` mirrors its column lines.
 - `city.py`: building massing and inferred streets for the blocks around
   the station (not built into the game yet).
 - `build.py`: bevels, UVs in metres, lightmap UVs, three Cycles bakes per

@@ -19,8 +19,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'california'))
 import textures as tx  # noqa: E402
 
-OUT = os.path.join(HERE, '..', '..', 'src', 'assets', 'western', 'tex')
-LAT, LON = 41.916157, -87.687364
+# Viewpoints: python3 tools/western/skyline.py [western|california]
+VIEWS = {
+    'western': (41.916157, -87.687364, (248, 238, 220)),     # early afternoon
+    'california': (41.921939, -87.696890, (255, 218, 168)),  # golden hour
+}
+STATION = sys.argv[1] if len(sys.argv) > 1 else 'western'
+OUT = os.path.join(HERE, '..', '..', 'src', 'assets', STATION, 'tex')
+LAT, LON, SUNLIT = VIEWS[STATION]
 KX = 111.32 * math.cos(math.radians(LAT))
 KY = 111.0
 
@@ -92,19 +98,23 @@ def skyline(w=4096, h=512, ss=2):
     def Y(e):
         return H - e / E1 * H
 
-    horizon = np.array([214, 223, 236])
+    horizon = np.array([206, 220, 238])
+    sky_top = np.array([150, 186, 232])  # sky the glass reflects
     # Viewer looks east-south-east; west faces (sunlit at azimuth 200) show
     # on the right of each tower, north faces in shade on the left.
     for b, dist, ht, wid, kind, mast in sorted(towers, key=lambda t: -t[1]):
         e = math.degrees(math.atan(ht / dist))
         half = math.degrees(math.atan(wid / 2 / dist))
-        haze = min(0.7, 0.06 + dist / 19000)
+        # Clearer air than before: the towers read with real contrast, the
+        # far ones still softened.
+        haze = min(0.5, 0.03 + dist / 24000)
         tone = r.uniform(-1, 1)
-        lit = np.array([242, 238, 228]) + tone * np.array([8, 8, 8])
-        shade = np.array([92, 108, 132]) + tone * np.array([12, 12, 14])
-        if kind in ('trump', 'wave', 'notch'):
-            lit = lit * np.array([0.92, 0.97, 1.03])
-            shade = shade * np.array([0.9, 0.98, 1.08])
+        glass = kind in ('trump', 'wave', 'notch', 'willis', 'slab') and r.uniform() < 0.75
+        lit = np.array(SUNLIT, float) + tone * np.array([10, 10, 10])
+        shade = np.array([70, 92, 126]) + tone * np.array([12, 12, 14])
+        if glass:
+            lit = lit * np.array([0.9, 0.96, 1.02])
+            shade = shade * np.array([0.88, 0.98, 1.1])
         def c(col):
             v = col * (1 - haze) + horizon * haze
             return tuple(int(min(255, max(0, q))) for q in v) + (255,)
@@ -112,10 +122,30 @@ def skyline(w=4096, h=512, ss=2):
         y0, yb = Y(e), Y(0)
         split = x0 + (x1 - x0) * 0.41
 
+        def face(xa, xb, ya, col, sunny):
+            """A face shaded top to bottom: glass mirrors the sky near the
+            top, every face darkens toward the street."""
+            ya, rows = int(ya), int(yb) - int(ya)
+            for k in range(0, max(1, rows), 2):
+                t = k / max(1, rows)
+                v = col * (1.04 - 0.22 * t)
+                if glass:
+                    v = v * (1 - 0.35 * (1 - t) ** 2) + sky_top * (0.35 * (1 - t) ** 2)
+                if sunny:
+                    v = v * (1 + 0.06 * (1 - t))
+                d.rectangle([xa, ya + k, xb, ya + k + 1], fill=c(v))
+
         def block(xa, xb, ya):
-            d.rectangle([xa, ya, min(xb, split), yb], fill=c(shade))
+            face(xa, min(xb, split), ya, shade, False)
             if xb > split:
-                d.rectangle([max(xa, split), ya, xb, yb], fill=c(lit))
+                face(max(xa, split), xb, ya, lit, True)
+            # Mullions on the big faces.
+            if xb - xa > 14 * ss and ht > 120:
+                n = int((xb - xa) / (4 * ss))
+                for m in range(1, n):
+                    xm = xa + (xb - xa) * m / n
+                    base = lit if xm > split else shade
+                    d.line([xm, ya, xm, yb], fill=c(base * 0.86), width=1)
 
         if kind == 'willis':
             # Bundled tubes stepping back at 50, 66 and 90 floors.

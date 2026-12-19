@@ -72,7 +72,18 @@ const brick = [HOUSE, inset(HOUSE, 0.42)].flatMap((ring) =>
 )
 const inHouse = (x: number, z: number) => inside(room, x, z)
 
-const mats = materials({ textures: byName(textures), lightmaps: byName(lightmaps), specs: SPECS, bumpy: BUMPY })
+// Western's canopy, laid over California (wide_canopy in station.py).
+const CALIFORNIA: typeof SPECS = {
+  ...SPECS,
+  canopysteel: { set: 'paint', tile: 2, color: 0xf0f0ee, rough: 0.4 },
+  alu: { set: 'brushed', tile: 1, color: 0xc9ccce, rough: 0.3, metal: 1 },
+  roof: { set: 'seam', tile: 1.8, color: 0xe6e8e6, rough: 0.5 },
+  perforated: { set: 'perforated', tile: 1.2, rough: 0.5 },
+  fascia: { set: 'paint', tile: 2, color: 0xeef0ef, rough: 0.4 },
+  skylight: { glass: true, frost: true },
+  ledstrip: { color: 0xfff8ee, emit: 3 },
+}
+const mats = materials({ textures: byName(textures), lightmaps: byName(lightmaps), specs: CALIFORNIA, bumpy: new Set([...BUMPY, 'perforated']) })
 const loader = new T.TextureLoader()
 
 export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
@@ -132,10 +143,17 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
   box(-7.4, DECK, -22.6, -7.2, DECK + 2.5, -17.4)
   // Advertising cases near the railing.
   for (const z of [-14.5, -42]) box(-7.3, DECK, z - 0.07, -6.5, DECK + 1.9, z + 0.07)
-  // Canopy columns.
-  for (let i = 0; i < 5; i++) {
-    const z = 1.8 + (i * (26.4 - 1 - 1.6)) / 4
-    box(-5.65, DECK, z - 0.12, -5.45, DECK + 2.8, z + 0.12)
+  // Canopy columns (ribs every ~4.5 m, a column on every other one, as
+  // column_zs in tools/western/station.py over California's WIDE_CANOPY).
+  {
+    const z0 = -37,
+      z1 = 30,
+      n = Math.round((z1 - z0) / 4.5)
+    for (let j = 0; j <= n; j += 2) {
+      const z = z0 + (j * (z1 - z0)) / n
+      if (z > -88 + 1 && z < 36 - 0.5)
+        for (const x of [-5.35, 5.35]) box(x - 0.2, DECK, z - 0.2, x + 0.2, DECK + 3.0, z + 0.2)
+    }
   }
 
   const scenery = new T.Group()
@@ -219,7 +237,8 @@ export function create(scene: T.Scene, render: T.WebGLRenderer): Station {
     },
     ceiling(x, z, y) {
       if (onStair(x, z)) return stairY(Math.min(z, -2.2)) + 0.75
-      if (y > 4.5) return x > -7.7 && x < -3.4 && z > 0.6 && z < 26.8 ? DECK + 1.0 : 99
+      // Under the long canopy (WIDE_CANOPY in tools/california/station.py).
+      if (y > 4.5) return x > -7.7 && x < 7.7 && z > -37.5 && z < 30.5 ? DECK + 3.2 : 99
       if (inHouse(x, z)) return 2.6
       return Math.abs(x) < 8 ? 2.4 : 99
     },

@@ -68,7 +68,7 @@ export function backdrop(
   if (sky) {
     const r = 600
     const top = r * Math.tan(T.MathUtils.degToRad(skyline.e1))
-    const m = new T.Mesh(band(r, skyline.b0, skyline.b1, 0, top, 24), card(sky, 0xffffff, 1.6))
+    const m = new T.Mesh(band(r, skyline.b0, skyline.b1, 0, top, 24), card(sky, 0xffffff, 1.25))
     m.renderOrder = -2
     group.add(m)
   }

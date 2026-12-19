@@ -43,13 +43,13 @@ def deco(n=1024):
     g = fbm(n, 8, 5, seed=201)
     craze = fbm(n, 160, 2, seed=202)
     craze = np.exp(-((craze - 0.5) / 0.018) ** 2)
-    C = mix(srgb('#d9c49a'), srgb('#c8ae80'), 0.5 + 0.4 * tone)
+    C = mix(srgb('#ece6d6'), srgb('#ddd4c0'), 0.5 + 0.4 * tone)
     C = C * (0.93 + 0.1 * g[..., None])
-    C = mix(C, srgb('#a8916a'), craze * 0.25)
+    C = mix(C, srgb('#bcb5a3'), craze * 0.25)
     # Soot gathers along the joints and under the bed joints.
     dirt = np.clip(fbm(n, 6, 5, seed=203) * 1.6 - 0.7, 0, 1)
     C = C * (1 - 0.12 * dirt[..., None] * (1 - cushion[..., None]))
-    C = mix(srgb('#8c7f6a'), C, joint)
+    C = mix(srgb('#9a958a'), C, joint)
     H = joint * 0.4 + cushion * 0.25 + craze * 0.03
     save('deco', C, normal_from(H, 3.5))
 
@@ -91,8 +91,8 @@ def decotrim(w=1024, h=512):
         green = np.where(r < 0.045, 1, green)
     Hh = np.where(Vv >= 0.96, 0.25, Hh)
     g = fbm(max(w, h), 8, 5, seed=211)[:h, :w]
-    C = srgb('#d6bf92') * (0.85 + 0.15 * Hh[..., None]) * (0.94 + 0.08 * g[..., None])
-    C = mix(C, srgb('#3f7a52'), green * 0.92)
+    C = srgb('#e8e1d0') * (0.85 + 0.15 * Hh[..., None]) * (0.94 + 0.08 * g[..., None])
+    C = mix(C, srgb('#5d7f5f'), green * 0.92)
     save('decotrim', C, normal_from(Hh, 5.0))
 
 
@@ -102,12 +102,12 @@ def letters(w=2048, h=1024):
     256-640 (v .375-.75) WESTERN for the tower;
     640-768 (v .25-.375) the open-hours band on the marquee;
     768-1024 (v 0-.25)   a spare plain terra-cotta panel."""
-    img = Image.new('RGB', (w, h), (214, 192, 146))
+    img = Image.new('RGB', (w, h), (234, 229, 214))
     d = ImageDraw.Draw(img)
     def f(px):
         return ImageFont.truetype(FONT, int(px))
-    green = (44, 104, 70)
-    shade = (150, 128, 92)
+    green = (74, 110, 80)
+    shade = (172, 167, 152)
     def band(y0, y1, txt, size, spacing):
         d.rectangle([0, y0, w, y0 + 8], fill=shade)
         d.rectangle([0, y1 - 8, w, y1], fill=shade)
@@ -117,7 +117,7 @@ def letters(w=2048, h=1024):
         x = (w - total) / 2
         ty = y0 + ((y1 - y0) - (y1 - y0) * size * 1.12) / 2
         for c, cw in zip(txt, widths):
-            d.text((x + 6, ty + 7), c, font=fo, fill=(120, 100, 70))
+            d.text((x + 6, ty + 7), c, font=fo, fill=(150, 146, 132))
             d.text((x, ty), c, font=fo, fill=green)
             x += cw + spacing
     band(0, 256, 'L · RAPID TRANSIT · L', 0.56, 12)
@@ -131,7 +131,7 @@ def letters(w=2048, h=1024):
     C = np.asarray(img).astype(float) / 255
     g = fbm(w, 16, 4, seed=221)[:h, :w]
     C = C * (0.94 + 0.08 * g[..., None])
-    hgt = (np.abs(C - np.array([214, 192, 146]) / 255).sum(-1) > 0.25).astype(float)
+    hgt = (np.abs(C - np.array([234, 229, 214]) / 255).sum(-1) > 0.25).astype(float)
     hgt = np.asarray(Image.fromarray((hgt * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))) / 255
     save('letters', C, normal_from(hgt, 4.0))
 
@@ -281,7 +281,7 @@ def signs(n=2048):
         h = y1 - y0
         f = font(h * 0.62)
         tw = d.textlength(txt, font=f)
-        d.text((x0 + (x1 - x0 - tw) / 2 + 3, y0 + int(h * 0.17) + 3), txt, font=f, fill=(120, 100, 70))
+        d.text((x0 + (x1 - x0 - tw) / 2 + 3, y0 + int(h * 0.17) + 3), txt, font=f, fill=(150, 146, 132))
         d.text((x0 + (x1 - x0 - tw) / 2, y0 + int(h * 0.17)), txt, font=f, fill=(44, 104, 70))
     x0, y0, x1, y1 = band(0.0, 0.125, 0.5, 1.0)
     d.rectangle([x0, y0, x1, y1], fill=dark)
@@ -302,7 +302,7 @@ def signs(n=2048):
 
 def blade(w=256, h=1536):
     """Vertical blade sign: WESTERN stacked in green on tan, bronze edge."""
-    img = Image.new('RGB', (w, h), (214, 192, 146))
+    img = Image.new('RGB', (w, h), (234, 229, 214))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, w - 1, h - 1], outline=(96, 74, 46), width=14)
     d.rectangle([22, 22, w - 23, h - 23], outline=(44, 104, 70), width=6)
@@ -312,7 +312,7 @@ def blade(w=256, h=1536):
     for i, c in enumerate(txt):
         tw = d.textlength(c, font=fo)
         y = 60 + i * step + (step - 190) / 2
-        d.text(((w - tw) / 2 + 5, y + 6), c, font=fo, fill=(120, 100, 70))
+        d.text(((w - tw) / 2 + 5, y + 6), c, font=fo, fill=(150, 146, 132))
         d.text(((w - tw) / 2, y), c, font=fo, fill=(44, 104, 70))
     C = np.asarray(img).astype(float) / 255
     save('blade', C)
@@ -325,8 +325,8 @@ def flutes(n=512):
     H = np.tile(fl, (n, 1))
     g = fbm(n, 8, 5, seed=261)
     craze = np.exp(-((fbm(n, 128, 2, seed=262) - 0.5) / 0.02) ** 2)
-    C = srgb('#d6c092') * (0.8 + 0.22 * H[..., None]) * (0.95 + 0.08 * g[..., None])
-    C = mix(C, srgb('#a8916a'), craze * 0.2)
+    C = srgb('#e8e1cf') * (0.8 + 0.22 * H[..., None]) * (0.95 + 0.08 * g[..., None])
+    C = mix(C, srgb('#bcb5a3'), craze * 0.2)
     save('flutes', C, normal_from(H, 6.0))
 
 

@@ -9,6 +9,9 @@ California Avenue with stairs rising behind it.
 """
 
 import math
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 from mathutils import Matrix, Vector as V
 
 DECK = 6.6       # platform walking surface
@@ -18,7 +21,10 @@ TRACK = 1.9      # track centres at +-TRACK
 EDGE = 3.7       # platform edge |x|
 OUTER = 7.4      # platform outer edge |x|
 PLAT = (-88.0, 36.0)   # platform z range
-CANOPY = (1.0, 26.4)
+CANOPY = (1.0, 26.4)       # the old hipped shelters (no longer built)
+# One long canopy in Western's style over both platforms and the tracks:
+# curved white ribs on forked columns, a perforated soffit and a skylight.
+WIDE_CANOPY = (-37.0, 30.0)
 ORIGINAL = (-14.0, 36.0)  # the 1895 platform; the rest is the 1931 extension
 SPAN = (-160.0, 170.0)  # modelled viaduct z range
 BRIDGE = (34.0, 70.0)   # through-girder span over California Ave
@@ -68,8 +74,8 @@ def build(k):
     track(k)
     for side in (-1, 1):
         platform(k, side)
-        canopy(k, side)
         stair(k, side)
+    wide_canopy(k)
     house(k)
     ground(k)
 
@@ -238,6 +244,30 @@ def track(k):
             k.box('insulator', (x - 0.06, TIE + 0.18, z - 0.06), (x + 0.06, TIE + 0.26, z + 0.06))
             k.box('cover', (x - 0.01, TIE + 0.26, z - 0.02), (x + s * 0.18, TIE + 0.46, z + 0.02))
         z += 3.12
+    # Open-deck bridge track: an inner guard rail inside each running rail
+    # and a timber guard along each end of the ties, bolted down.
+    for t in (-TRACK, TRACK):
+        for g in (-0.47, 0.47):
+            x = t + g
+            k.box('rail', (x - 0.05, TIE + 0.18, z0), (x + 0.05, TIE + 0.2, z1), skip=('bottom',))
+            k.box('rail', (x - 0.008, TIE + 0.2, z0), (x + 0.008, RAIL - 0.07, z1), skip=('bottom',))
+            k.box('railhead', (x - 0.03, RAIL - 0.07, z0), (x + 0.03, RAIL - 0.04, z1), skip=('bottom',))
+        # (Only on the outer ends: the third rail runs on the inner ones.)
+        for g in (1.27 if t > 0 else -1.27,):
+            x = t + g
+            k.box('timber', (x - 0.1, TIE + 0.18, z0), (x + 0.1, TIE + 0.36, z1), skip=('bottom',))
+    # Steel tie plates and spike heads under the running rails near the
+    # station, where they are seen close up.
+    z = z0
+    while z < z1:
+        if near(z):
+            for t in (-TRACK, TRACK):
+                for g in (-0.7175, 0.7175):
+                    x = t + g
+                    k.box('rail', (x - 0.12, TIE + 0.18, z - 0.085), (x + 0.12, TIE + 0.193, z + 0.085), skip=('bottom',))
+                    for d in (-1, 1):
+                        k.box('rail', (x + d * 0.095 - 0.012, TIE + 0.193, z - 0.012), (x + d * 0.095 + 0.012, TIE + 0.21, z + 0.012), skip=('bottom',))
+        z += 0.52
     # Catwalk planks along the centre of the structure.
     k.box('ties', (-0.42, TIE + 0.18, z0), (0.42, TIE + 0.22, z1), skip=('bottom',))
 
@@ -398,6 +428,19 @@ def sign(k, s, z):
 
 
 # ------------------------------------------------------------------- canopy
+def wide_canopy(k):
+    """Western's canopy (tools/western/station.py) laid over California."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('wststation', os.path.join(HERE, '..', 'western', 'station.py'))
+    w = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(w)
+    w.CANOPY = WIDE_CANOPY
+    w.PLAT = PLAT
+    w.SIGNS = ((-4.0, 1), (21.0, 2), (-28.0, 2))
+    w.TRACKERS = (8.6,)
+    w.canopy(k)
+
+
 def canopy(k, s):
     z0, z1 = CANOPY
     xc = s * (EDGE + OUTER) / 2

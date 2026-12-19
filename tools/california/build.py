@@ -28,12 +28,15 @@ OUT = os.environ.get('OUT', os.path.join(ROOT, 'src', 'assets', 'california'))
 SCRATCH = '/tmp/claude-0/s/698955219873/scratchpad'
 GLASS = {'glass', 'doorglass'}
 # Lets light straight through in the bake (skylights).
-CLEAR = set()
+CLEAR = {'skylight'}
 # Ground bounce, horizon and zenith colours of the bake sky.
 SKY = ((0.16, 0.13, 0.1), (0.86, 0.78, 0.7), (0.18, 0.34, 0.82))
 
 # Linear albedo used for bounce in the bake (and the preview).
 ALBEDO = {
+    # Western's canopy (wide_canopy in station.py).
+    'canopysteel': (0.78, 0.78, 0.77), 'alu': (0.6, 0.62, 0.63), 'perforated': (0.66, 0.67, 0.67),
+    'fascia': (0.7, 0.71, 0.71), 'skylight': (0.9, 0.93, 0.94), 'ledstrip': (1.0, 0.98, 0.94),
     'steel': (0.42, 0.3, 0.12), 'concrete': (0.45, 0.44, 0.41), 'apron': (0.42, 0.41, 0.38),
     'ties': (0.09, 0.07, 0.055), 'rail': (0.14, 0.11, 0.09), 'railhead': (0.5, 0.5, 0.5),
     'cover': (0.55, 0.5, 0.35), 'insulator': (0.5, 0.45, 0.4),
@@ -59,7 +62,7 @@ ALBEDO = {
     'coping': (0.5, 0.48, 0.44), 'valance': (0.78, 0.78, 0.76), 'posters': (0.3, 0.2, 0.2),
     'tracker': (0.05, 0.03, 0.01), 'pickets': (0.78, 0.78, 0.76),
 }
-EMIT = {'bulb': 6.0, 'lightpanel': 4.0, 'heater': 3.0, 'screen': 1.5, 'tracker': 1.0}
+EMIT = {'ledstrip': 3.0, 'bulb': 6.0, 'lightpanel': 4.0, 'heater': 3.0, 'screen': 1.5, 'tracker': 1.0}
 BEVEL = {'white', 'stone', 'terracotta', 'sash', 'wood', 'stainless', 'bench', 'timber', 'trim', 'galv', 'signpost', 'vend', 'black'}
 # Sun: golden hour from the west-south-west (azimuth 255, elevation 14 degrees).
 SUN_DIR = (0.789, 0.242, 0.565)  # toward the sun, game frame
@@ -145,7 +148,7 @@ def add_sun(sc, strength=SUN_STRENGTH):
     return ob
 
 
-ATLAS_SIZE = {'core': 2048, 'far': 1024, 'ground': 2048, 'city': 2048}
+ATLAS_SIZE = {'core': 4096, 'far': 1024, 'ground': 2048, 'city': 2048}
 # The playable apron keeps its own tiled concrete; the city map surrounds it.
 APRON = (-11.8, 19.0, -40.0, 8.6)  # station.ground()'s apron slab
 

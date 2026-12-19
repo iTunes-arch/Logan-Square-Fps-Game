@@ -8,7 +8,7 @@ California. It is built by California's pipeline: the scripts here import
 | --- | --- | --- |
 | Footprints | `python3 tools/data/prepare.py <raw json> western` | `tools/data/western-blocks.json` |
 | Textures | `python3 tools/western/textures.py` | `src/assets/western/tex/*.webp` |
-| Skyline card | `python3 tools/western/skyline.py` | `src/assets/western/tex/skyline-c.webp`, `skyline.json` |
+| Skyline cards | `python3 tools/western/skyline.py western` and `... california` | `src/assets/<station>/tex/skyline-c.webp`, `skyline.json` |
 | Street ground | `python3 tools/western/ground.py` | `src/assets/western/tex/cityground-c.webp` |
 | Preview renders | `python3 tools/western/build.py preview [view…]` | Cycles stills in the scratch folder |
 | Lightmaps + model | `QUALITY=1 python3 tools/western/build.py bake` | `src/assets/western/lm-*`, `western.glb`, `trees.json` |
