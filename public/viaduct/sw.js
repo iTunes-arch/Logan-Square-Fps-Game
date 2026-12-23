@@ -1,5 +1,5 @@
 // Keeps the whole simulation on the device. A new version replaces the old one in a single step.
-const V = "viaduct-bc0406dbe2d8", FILES = ["./", "app.mjs", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const V = "viaduct-58949f3334c0", FILES = ["./", "app.mjs", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith("viaduct-") && n !== V).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
