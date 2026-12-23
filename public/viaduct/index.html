@@ -1,0 +1,220 @@
+<!doctype html><html lang="en"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Central Ave Viaduct</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Viaduct"><meta name="robots" content="noindex"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="claude:search" content="Explorable 3D model of Chicago's Central Avenue viaduct at Hanson Park and the streets around it. Orbit, fly, walk or drive a car over the bridge, past the Metra station, cinema, police station and brick factories, at any time of day. Realistic sunset look with a tap-to-travel map. Also: bridge simulation, city driving sim, 3D map."><style>body{margin:0;overflow:hidden;background:#c2d0db}#world{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none}</style></head><body><canvas id="world"></canvas>
+<style>
+*{box-sizing:border-box}body{font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#172e34;--accent:#086a65;--g:max(18px,env(safe-area-inset-left));--b:max(20px,env(safe-area-inset-bottom));--t:max(18px,env(safe-area-inset-top));user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit;cursor:pointer;accent-color:var(--accent)}
+button{border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:550;min-height:38px;padding:8px 10px;border-radius:11px;transition:background .16s,color .16s}
+button:hover,button.sel{background:#09675f16;color:var(--accent)}
+button:active{transform:translateY(1px)}
+svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.72;fill:none;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
+#title,#tools,#dock,#compass,.panel,#card{position:fixed;box-shadow:0 2px 4px #17242c13,0 8px 24px #14282e20;border:1px solid #ffffff7d;border-radius:17px;background:rgba(252,253,250,.96)}
+#title,#tools,#dock{display:flex;align-items:center}
+#title{left:var(--g);top:var(--t);padding:11px 17px 11px 11px;gap:12px}
+h1{margin:0;font-size:18px;letter-spacing:-.5px;line-height:1.22}
+#title small{display:block;color:#51666d;margin-top:3px;letter-spacing:.14px;font-size:12px}
+#logo{background:var(--accent);width:43px;height:43px;display:grid;place-content:center;border-radius:12px;color:#eaf6ef}
+#logo svg{width:33px;height:33px;stroke-width:1.45}
+#tools{top:var(--t);right:var(--g);padding:5px;gap:2px}
+#tools button{height:40px}
+.sep{width:1px;height:23px;background:currentColor;opacity:.17;margin:0 4px}
+#time{font-variant-numeric:tabular-nums;font-size:13px}
+#time svg{color:#b26a14}
+#dock{bottom:var(--b);left:50%;transform:translateX(-50%);padding:7px;gap:3px;color:#fff;background:rgba(15,32,40,.94);border:1px solid #ffffff36;box-shadow:0 4px 22px #12191e38;border-radius:19px;white-space:nowrap}
+#dock button{height:43px}
+#dock button:is(:hover,.sel){color:#fff;background:#ffffff22}
+#dock button.sel{color:#83e1cf}
+#view{width:183px;text-align:left;justify-content:flex-start;padding:7px}
+#view span{flex:1;font-size:13.5px}
+#view svg:last-child{width:15px}
+#dock #play{background:#a0e7d3;color:#123e3d;width:43px;border-radius:13px}
+#play svg{fill:currentColor;stroke-width:1}
+#dock #play:hover{background:#c0ffea}
+#compass{left:var(--g);bottom:var(--b);border-radius:50%;width:55px;height:55px;padding:0;box-shadow:0 4px 18px #12262d29}
+#compass svg{height:51px;width:51px}
+#credit{position:fixed;right:14px;bottom:12px;text-shadow:0 1px 4px #071515,0 0 3px #152427;color:white;font-size:11px}
+.panel,#card{right:var(--g);top:calc(var(--t) + 60px);width:min(335px,94vw);padding:17px;max-height:calc(100dvh - 174px);overflow:auto}
+[hidden]{display:none!important}
+h2{font-size:16px;letter-spacing:-.3px;margin:0 0 12px}
+h3{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:#577074;margin:16px 0 7px}
+p{margin:8px 0;color:#45595d}p:last-child{margin-bottom:0}
+.panel a{color:var(--accent)}
+#cameras{bottom:calc(var(--b) + 70px);left:50%;transform:translateX(-50%);top:auto;width:min(520px,94vw)}
+#cameras #choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+#choices button,#modes button{justify-content:flex-start;font-size:13px}
+#choices small{font-variant-numeric:tabular-nums;color:#708b8d}
+#slider{width:100%;margin:12px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.row button,#modes button{background:#e8eeec;padding:9px;font-size:13px}
+.row button.sel,#modes button.sel{background:#09675f;color:white}
+#layers{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+label{display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer}input[type=checkbox]{height:16px;width:16px;margin:0}
+#card{left:var(--g);right:auto;top:calc(var(--t) + 76px);width:285px}
+#card h2{margin:0 16px 4px 0}#card p{font-size:13px}
+.close{position:absolute;top:5px;right:5px}
+#loading{position:fixed;inset:0;background:#e6edea;display:grid;place-content:center;text-align:center;gap:9px;font-size:15px}
+#loading:before{content:'';margin:0 auto 8px;width:28px;height:28px;border:3px solid #b1ccca;border-top-color:#147570;border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(max-width:880px){#credit{bottom:calc(var(--b) + 66px);font-size:10px}#compass{bottom:calc(var(--b) + 70px);width:43px;height:43px}#compass svg{width:39px;height:39px}}
+@media(max-width:650px),(max-height:500px){
+body{--g:max(10px,env(safe-area-inset-left));--b:max(10px,env(safe-area-inset-bottom));--t:max(10px,env(safe-area-inset-top))}
+#logo{width:34px;height:34px;border-radius:10px}#logo svg{height:27px;width:27px}#title{padding:8px 10px 8px 8px;gap:8px}h1{font-size:15px}#title small{font-size:11px}
+#tools{padding:4px;gap:0}#tools button{padding:7px;width:35px}#tools .sep,#time span,.long{display:none}
+#dock{gap:0;padding:5px;width:min(450px,calc(100% - 16px));justify-content:space-between}
+#dock button{padding:6px;min-width:31px;gap:4px;height:40px}#dock #play{width:40px}
+#view{width:auto;min-width:0;flex:1;overflow:hidden}#view span{font-size:12px;white-space:normal;line-height:1.1}#view svg:first-child{display:none}#dock .sep{margin:0 2px}
+#cameras{bottom:calc(var(--b) + 60px);padding:12px}#choices button{padding:5px;font-size:12px}#card{top:calc(var(--t) + 64px)}
+.panel,#card{max-height:calc(100dvh - 153px)}
+}
+@media(max-width:355px){#logo,#view svg{display:none}#dock button{padding:4px}}
+/* Keep the view unobstructed while exploring or taking a screenshot. */
+:root{--ink:rgba(17,29,39,.89);--edge:#ffffff32;--sun:#ffcf88}
+#title,#tools,#compass,#dock{background:var(--ink);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--edge);color:#fcfaf7;box-shadow:0 3px 20px #0a111e33}
+#title{padding:10px 16px 10px 11px;border-radius:16px;pointer-events:none}
+#title small{color:#c3cfda;letter-spacing:.18px}
+#logo{background:#ffffff0c;border:1px solid #f4c67e61;color:var(--sun)}
+#time svg,#tools button.sel,#dock button.sel{color:var(--sun)}
+#tools button:hover,#tools button.sel{background:#ffffff17;color:#ffdda5}
+#dock #play{color:#322715;background:var(--sun)}
+#dock #play:hover{background:#ffe2ad}
+#needle text{fill:#fff}#needle path:first-of-type{fill:#f8b357}#needle path:last-child{fill:#f5f8fc}
+#light{width:min(354px,95vw)}
+#times button,#quality button{transition:none}#times{gap:4px}#times button{flex:1;padding:8px 3px;font-weight:600;font-size:12px}
+#slider{appearance:none;-webkit-appearance:none;padding:0;height:10px;border-radius:8px;margin:22px 0;background:linear-gradient(90deg,#e59a7c,#ffcf9b 9%,#92c8ee 27%,#7cbbec 61%,#ffcc8b 84%,#db8784 90%,#725d89 94%,#23315e)}
+#slider::-webkit-slider-thumb{appearance:none;width:20px;height:20px;border-radius:50%;background:#304551;border:3px solid white;box-shadow:0 1px 4px #0a171f73}
+#light p{font-size:12px;text-align:center;margin-top:13px}
+#railcam:disabled{opacity:.34;cursor:default}
+#choices small{font-size:11px;font-weight:500;min-width:15px}
+#choices button.sel small{color:var(--accent)}
+#cameras h2{display:flex;justify-content:space-between;align-items:center}
+#cameras h2 button{font-size:12px;color:var(--accent);padding:4px 9px;min-height:31px}
+#cameras h2 svg{width:15px;height:15px}
+#world:focus{outline:none}
+body.clean :is(#title,#tools,#dock,#compass,.panel,#card){display:none}
+body.clean #credit{bottom:max(10px,env(safe-area-inset-bottom));opacity:.85}
+#loading{background:#12212b;color:#fff}#loading:before{border-color:#67777b;border-top-color:var(--sun)}
+@media(max-width:745px){.long{display:none}}
+@media(max-width:650px),(max-height:500px){
+ #title{padding:8px 11px 8px 8px}#logo{width:33px;height:33px}#tools{top:calc(var(--t) + 1px)}
+ #dock #play{margin-right:2px}#dock #view{padding-inline:1px}#dock .sep{margin:0 1px}#dock button{padding-inline:6px;min-width:30px}
+}
+@media(max-width:370px){#logo{display:none}#title{padding-inline:10px}#dock button{min-width:27px;padding-inline:4px}#tools button{width:31px}#dock .sep{display:none}}
+@media(max-width:340px){#title h1{font-size:14px}#title small{font-size:10px}#tools button{width:30px}#dock button{min-width:25px;padding-inline:3px}}
+#mistLabel{border-top:1px solid #182c341c;margin-top:15px;padding-top:15px}
+#mistLabel label,#hazeValue{font-size:14px;font-weight:650}
+#hazeValue{font-variant-numeric:tabular-nums;color:var(--accent)}
+#haze{width:100%;appearance:none;-webkit-appearance:none;display:block;height:24px;margin:6px 0 1px;background:transparent;accent-color:var(--accent)}
+#haze::-webkit-slider-runnable-track{height:9px;background:linear-gradient(90deg,#5993ba,#9fbcc6 52%,#d9dedd 98%);border-radius:6px;box-shadow:inset 0 0 1px #1124388c}
+#haze::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;margin-top:-5.5px;width:20px;height:20px;border:3px solid white;border-radius:50%;background:#304551;box-shadow:0 1px 4px #06132870}
+#haze::-moz-range-track{height:9px;border-radius:6px;background:linear-gradient(90deg,#5993ba,#d9dedd)}
+#haze::-moz-range-thumb{border:3px solid white;border-radius:50%;background:#304551}
+#mistEnds{color:#66757d;font-size:12px}
+#mistEnds button{color:var(--accent);background:transparent;font-size:12px;min-height:25px;padding:0 9px}
+#zenithView{background:#1b303b;color:#fff;justify-content:space-between;margin:0 0 9px;width:100%;font-size:13px;padding:8px 12px}
+#zenithView span{font-size:11px;color:#ffd295;font-weight:500}
+#cameras h2{margin-bottom:7px}
+@media(max-height:530px){#light{max-height:calc(100dvh - 138px);padding:13px}#mistLabel{margin-top:8px;padding-top:8px}#light p{display:none}#slider{margin:14px 0}}
+</style>
+<header id="title"><div id="logo"><svg viewBox="0 0 36 36"><path d="M2 15h32M2 19h32M6 19v9m3-9v9m18-9v9m3-9v9M3 29h9m12 0h9M5 15V9h4v6m18 0V9h4v6M9 12h18M7 9V6m22 3V6M13 13v2m5-2v2m5-2v2M2 22h3m5 0h16m5 0h3"/></svg></div><div><h1>Central Ave Viaduct</h1><small>Hanson Park · Chicago, IL</small></div></header>
+<nav id="tools" aria-label="Scene tools"><button id="time" data-i="sun" title="Time of day and haze"><span id="clock"></span></button><i class="sep"></i><button id="settings" data-i="sliders" title="Layers and graphics"></button><button id="clean" data-i="expand" title="Hide controls · tap to restore"></button><button id="info" data-i="info" title="About this model"></button></nav>
+<button id="compass" title="Face north" aria-label="Face north"><svg id="needle" viewBox="0 0 50 50"><text x="25" y="11" text-anchor="middle" stroke="none" fill="currentColor" font-size="10" font-weight="700">N</text><path stroke="none" fill="#c45138" d="M25 13L19 27L25 25L31 27Z"/><path fill="#53646b" stroke="none" d="M25 40L19 27L25 25L31 27Z"/></svg></button>
+<div id="credit">© OpenStreetMap contributors</div>
+<nav id="dock" aria-label="Simulation">
+<button id="play" title="Play simulation" aria-label="Play simulation"></button><i class="sep"></i>
+<button id="prev" data-i="left" title="Previous view"></button><button id="view" data-i="camera" title="Camera views"><span>Viaduct overview</span><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button><button id="next" data-i="right" title="Next view"></button>
+<i class="sep"></i><button id="fly" data-i="fly" title="Flyover"><span class="long">Flyover</span></button><button id="ride" data-i="ride" title="Ride Central"><span class="long">Ride</span></button><button id="railcam" data-i="train" title="Follow Metra"><span class="long">Metra</span></button><button id="spin" data-i="spin" title="Orbit"></button>
+</nav>
+<nav id="navmode" aria-label="How to move"><button data-m="orbit" class="sel" title="Orbit (1)">Orbit</button><button data-m="fly" title="Fly freely in 3D (2)">Fly</button><button data-m="walk" title="Walk around (3)">Walk</button><button data-m="drive" title="Drive a car (4)">Drive</button><i class="sep"></i><button id="mapbtn" title="Map (M)">Map</button></nav>
+<canvas id="mini" width="300" height="300" title="Open the map"></canvas>
+<div id="hint" role="status"></div>
+<div id="speed" hidden><b>0</b><small>mph</small><canvas id="tires" width="96" height="128" role="img" aria-label="Tire heat and load"></canvas></div>
+<div id="pad"><div id="stick" aria-label="Movement stick"><div id="nub"></div></div>
+<button id="up" class="pb fly" aria-label="Go up">Up</button><button id="down" class="pb fly" aria-label="Go down">Down</button>
+<button id="carcam" class="pb car" aria-label="Change camera">Camera</button><button id="hbrake" class="pb car" aria-label="Handbrake">Drift</button><button id="fixcar" class="pb car" aria-label="Repair the car">Repair</button><button id="brake" class="pb car" aria-label="Brake and reverse">Brake</button><button id="gas" class="pb car" aria-label="Accelerate">Gas</button></div>
+<div id="street" aria-live="polite"></div>
+<section id="mapbig" class="panel" hidden><button class="close" data-i="close" title="Close map"></button><h2>Go anywhere within 2 miles</h2><form id="find"><input id="q" list="places" placeholder="Address, street or place" autocomplete="off" enterkeyhint="go" aria-label="Address, street or place"><datalist id="places"></datalist><button>Go</button></form><p id="qn" role="status"></p><div id="mapbox"><canvas id="mapcv" width="1240" height="1240"></canvas><div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div><div id="jump"></div></section>
+<style>
+#navmode{position:fixed;top:var(--t);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:5px;border-radius:16px;background:var(--ink);border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fcfaf7;box-shadow:0 3px 20px #0a111e33}
+#navmode button{min-height:42px;padding:8px 14px;font-size:14px}#navmode button:hover{background:#ffffff17;color:#ffdda5}#navmode button.sel{background:var(--sun);color:#322715}
+#mini{position:fixed;left:var(--g);top:calc(var(--t) + 78px);width:150px;height:150px;border-radius:16px;border:1px solid var(--edge);box-shadow:0 3px 20px #0a111e44;cursor:pointer;display:none}
+body:not([data-nav=orbit]) #mini{display:block}
+body:not([data-nav=orbit]) :is(#dock,#compass){display:none}
+#hint{position:fixed;left:50%;top:calc(var(--t) + 74px);transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));padding:9px 15px;border-radius:12px;background:var(--ink);color:#fcfaf7;font-size:13.5px;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;text-wrap:balance}#hint.on{opacity:1}
+#speed{position:fixed;right:var(--g);bottom:calc(var(--b) + 6px);color:#fff;text-align:right;text-shadow:0 1px 8px #000a;pointer-events:none;line-height:1}#speed b{display:block;font-size:46px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-1.5px}#speed small{font-size:13px}
+#pad{display:none}
+@media(pointer:coarse){body:not([data-nav=orbit]):not(.clean) #pad{display:block}#speed{left:calc(var(--g) + 14px);right:auto;text-align:left;bottom:calc(var(--b) + 158px)}#speed b{font-size:38px}body:not([data-nav=orbit]) #credit{left:0;right:0;text-align:center;bottom:max(1px,calc(env(safe-area-inset-bottom) - 14px));font-size:9px}}
+body.touchpad:not([data-nav=orbit]):not(.clean) #pad{display:block}
+#stick{position:fixed;left:calc(var(--g) + 8px);bottom:calc(var(--b) + 14px);width:132px;height:132px;border-radius:50%;background:#10191f66;border:1.5px solid #ffffff55;touch-action:none}#nub{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#fffffff0;box-shadow:0 2px 12px #0006}
+.pb{position:fixed;right:calc(var(--g) + 6px);min-width:74px;height:62px;border-radius:18px;background:#10191fa8;border:1.5px solid #ffffff55;color:#fff;touch-action:none;display:none;font-size:14px}.pb:hover{background:#10191fa8;color:#fff}.pb.on{background:var(--sun);color:#322715}
+[data-nav=fly] .pb.fly,[data-nav=drive] .pb.car{display:inline-flex}
+#up{bottom:calc(var(--b) + 88px)}#down{bottom:calc(var(--b) + 16px)}#gas{bottom:calc(var(--b) + 16px);height:104px;min-width:78px}#brake{bottom:calc(var(--b) + 16px);right:calc(var(--g) + 94px);height:76px}#carcam{bottom:calc(var(--b) + 132px);height:44px;font-size:13px}#hbrake{bottom:calc(var(--b) + 104px);right:calc(var(--g) + 94px);height:72px}#fixcar{bottom:calc(var(--b) + 188px);height:44px;font-size:13px}#tires{display:block;width:42px;height:56px;margin:6px 0 0 auto}@media(pointer:coarse){#tires{position:absolute;left:84px;bottom:2px;margin:0}}
+#mapbig{left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw,calc(100dvh - 110px));max-height:none;padding:14px;z-index:5}#mapcv{width:100%;aspect-ratio:1;border-radius:10px;display:block;cursor:crosshair}
+#card .go{background:var(--accent);color:#fff;width:100%;margin-top:6px;min-height:44px}
+#card .go:hover{background:#0a7b75;color:#fff}
+body.clean :is(#navmode,#mini,#pad,#hint,#speed,#mapbig){display:none!important}
+@media(max-width:980px){#navmode{top:calc(var(--t) + 60px)}#hint{top:calc(var(--t) + 126px)}#mini{top:calc(var(--t) + 126px);width:112px;height:112px}.panel,#card{top:calc(var(--t) + 122px);max-height:calc(100dvh - 240px)}}
+@media(max-width:650px){#navmode{width:calc(100% - 2*var(--g));justify-content:space-between}#navmode button{flex:1;padding:8px 4px}#hint{top:auto;bottom:calc(var(--b) + 168px)}}
+@media(max-height:500px){#navmode{top:calc(var(--t) + 52px)}#mini{top:calc(var(--t) + 52px);width:96px;height:96px}#stick{width:112px;height:112px}#hint{top:calc(var(--t) + 110px);bottom:auto}.panel,#card{top:calc(var(--t) + 52px);max-height:calc(100dvh - 120px)}}
+#street{position:fixed;left:var(--g);top:calc(var(--t) + 234px);max-width:170px;color:#fff;font-weight:650;font-size:14px;line-height:1.2;text-shadow:0 1px 6px #000b,0 0 2px #0009;pointer-events:none}body[data-nav=orbit] #street,body.clean #street{display:none}
+#find{display:flex;gap:8px;margin:0 0 10px}#find input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid #17242c33;border-radius:10px;background:#fff;font-size:16px;cursor:text;user-select:text;-webkit-user-select:text}#find button{background:var(--accent);color:#fff;padding:0 18px;min-height:42px}#qn{margin:0 0 8px;font-size:13px;color:#9a3a22}#qn:empty{display:none}
+#mapbox{position:relative}#mapcv{touch-action:none;cursor:grab!important}#zoom{position:absolute;right:8px;bottom:12px;display:grid;gap:6px}#zoom button{width:44px;height:44px;background:#fff;color:#17242c;font-size:22px;box-shadow:0 1px 6px #0004}
+#jump{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}#jump button{flex:none;background:#e8eeec;font-size:13px;min-height:40px;padding:0 12px}
+#mapbig{max-height:calc(100dvh - 24px)!important;width:min(620px,94vw,calc(100dvh - 210px))!important}
+@media(max-width:980px){#street{top:calc(var(--t) + 246px);max-width:130px;font-size:13px}}@media(max-width:650px){#mapbig{width:94vw!important}}@media(max-height:500px){#street{top:calc(var(--t) + 156px)}#mapbig{width:min(94vw,calc(100dvh + 60px))!important}}
+@media(max-height:500px){body:is([data-nav=drive],[data-nav=walk],[data-nav=fly]) #title{display:none}body:is([data-nav=drive],[data-nav=walk],[data-nav=fly]) #navmode{top:var(--t)}body:is([data-nav=drive],[data-nav=walk],[data-nav=fly]) #mini{top:var(--t)}body:is([data-nav=drive],[data-nav=walk],[data-nav=fly]) #street{top:calc(var(--t) + 101px)}body:is([data-nav=drive],[data-nav=walk],[data-nav=fly]) #hint{top:calc(var(--t) + 58px)}}
+</style>
+<button id="carsbtn" aria-label="Choose a car">Cars</button>
+<div id="garage" hidden role="dialog" aria-label="Choose a car"><div id="gcard"><div id="gtop"><div><h2 id="gn"></h2><p id="gs"></p></div><button id="gx" class="close" data-i="close" aria-label="Close"></button></div><div id="gst"></div><div id="gsw" aria-label="Paint"></div><div id="gls" aria-label="Vehicle"></div><button id="ggo">Drive</button></div></div>
+<style>
+#carsbtn{display:none;position:fixed;right:calc(var(--g) + 6px);bottom:calc(var(--b) + 92px);min-width:74px;height:44px;border-radius:18px;background:#10191fa8;border:1.5px solid #ffffff55;color:#fff;font-size:13px}#carsbtn:hover{background:#10191fd0;color:#fff}
+[data-nav=drive]:not(.clean):not(.garage) #carsbtn{display:inline-flex}
+@media(pointer:coarse){#carsbtn{right:calc(var(--g) + 94px);bottom:calc(var(--b) + 188px)}}body.touchpad #carsbtn{right:calc(var(--g) + 94px);bottom:calc(var(--b) + 188px)}
+body.garage :is(#pad,#navmode,#mini,#street,#hint,#speed,#credit,#title,#tools){display:none!important}
+#garage{position:fixed;inset:0;z-index:6;touch-action:none;cursor:grab}#garage[hidden]{display:none}
+#gcard{position:absolute;right:var(--g);top:max(12px,env(safe-area-inset-top));bottom:max(12px,env(safe-area-inset-bottom));width:min(400px,50vw);display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:#10191fe6;border:1px solid var(--edge);color:#fcfaf7;cursor:default;box-shadow:0 6px 30px #0006;max-height:560px;margin:auto 0;overflow:hidden}
+#gtop{display:flex;justify-content:space-between;gap:10px;flex:none}#gcard h2{margin:0;font-size:20px;line-height:1.15;color:#fff}#gs{margin:3px 0 0;font-size:13px;color:#d5dcdf}#gx{flex:none;position:static;width:44px;height:44px;margin:-6px -6px 0 0;color:#fff;background:transparent}
+#gst{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;flex:none;font-size:12.5px}#gst div{display:grid;grid-template-columns:1fr auto;gap:3px 6px}#gst span{color:#c3ccd0}#gst b{font-weight:650;font-variant-numeric:tabular-nums}#gst i{grid-column:1/3;height:4px;border-radius:2px;background:#ffffff26;overflow:hidden}#gst u{display:block;height:100%;border-radius:2px;background:var(--sun);transition:width .3s}
+#gsw{display:flex;overflow-x:auto;flex:none;margin:0 -6px;scrollbar-width:none;touch-action:pan-x}#gsw button{flex:none;width:44px;height:44px;padding:0;background:transparent;display:grid;place-items:center}#gsw i{display:block;width:26px;height:26px;border-radius:50%;border:1.5px solid #ffffff70}#gsw .sel i{outline:2.5px solid var(--sun);outline-offset:3px}
+#gls{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;overflow-y:auto;flex:1 1 auto;min-height:84px;touch-action:pan-y;align-content:start;overscroll-behavior:contain}#gls button{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;min-height:66px;padding:8px 6px 6px;border-radius:12px;background:#ffffff12;color:#fff;font-size:11.5px;line-height:1.15;border:1.5px solid transparent;text-align:center}#gls button:hover{background:#ffffff22;color:#fff}#gls .sel{border-color:var(--sun);background:#ffffff1f}#gls svg{width:100%;height:28px;fill:#dfe6e9}#gls svg g{fill:#0c1216;stroke:#dfe6e9;stroke-width:.8}#gls .sel svg{fill:var(--sun)}#gls span{min-height:13px}
+#ggo{flex:none;min-height:46px;background:var(--sun);color:#322715;font-size:16px;font-weight:650;border-radius:13px}#ggo:hover{background:#ffdda5;color:#322715}
+@media(orientation:portrait){#gcard{left:var(--g);right:var(--g);width:auto;top:auto;max-height:58dvh;margin:0}}
+@media(max-height:500px) and (orientation:landscape){#gcard{gap:10px;padding:12px 14px;bottom:auto}#gst{font-size:12px;gap:5px 14px}#ggo{min-height:44px}#gls{display:flex;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;min-height:78px;flex:0 0 auto}#gls button{flex:none;width:98px}}
+</style>
+<section id="cameras" class="panel" hidden><h2>Camera views<button data-i="train" id="replay" title="Reset the Metra train">Reset train</button></h2><button id="zenithView">Zenith water tower <span>West of Hanson Park →</span></button><div id="choices"></div></section>
+<section id="light" class="panel" hidden><div class="row"><b>Time of day</b><b id="hh"></b></div><input id="slider" type="range" min="0" max="24" step=".05" value="19.45" aria-label="Time of day"><div id="times" class="row"><button data-h="5.85">Dawn</button><button data-h="13">Noon</button><button data-h="19.45">Golden</button><button data-h="20.65">Dusk</button><button data-h="22">Night</button></div><h3>Weather</h3><div id="weather" class="row"><button data-w="clear" class="sel">Clear</button><button data-w="cloudy">Cloudy</button><button data-w="rain">Rain</button><button data-w="storm">Storm</button><button data-w="fog">Fog</button><button data-w="snow">Snow</button><button data-w="auto">Changing</button></div><div class="row" id="mistLabel"><label for="haze">Atmospheric haze</label><output for="haze" id="hazeValue">24%</output></div><input id="haze" type="range" min="0" max="100" step="1" value="24" aria-label="Atmospheric haze"><div class="row" id="mistEnds"><span>Clear</span><button id="resetHaze">Reset</button><span>Dense fog</span></div><p>Chicago · June 21 · Central daylight time</p></section>
+<section id="prefs" class="panel" hidden><h2>Display</h2><h3>Graphics</h3><div class="row" id="quality"><button>Low</button><button class="sel">Auto</button><button>High</button></div><div class="row"><b>Ray tracing</b><button id="raytrace" class="sel" aria-pressed="true">On</button></div>
+<h3>Scene layers</h3><div id="layers"></div><p>Low is for older laptops and phones: simpler pavement, fewer trees and no grass blades. Auto starts at full detail and lowers sharpness only when motion would stutter. High holds everything at maximum.</p><p>Ray tracing sends rays through the picture for reflections in wet pavement and puddles, contact shadows and bounced light. It can only reflect what is in view, and it is off on Low.</p></section>
+<section id="about" class="panel" hidden><h2>North Central Avenue</h2><p>The 2004 steel viaduct carries four lanes over Armitage Avenue, Metra’s Milwaukee District West line and the Galewood Yard tracks.</p>
+<p><b>80.1 m</b> long &nbsp; · &nbsp; <b>21.3 m</b> wide &nbsp; · &nbsp; <b>3</b> spans</p>
+<h3>Getting around</h3><p><b>Orbit</b> circles a point: drag to turn, pinch or scroll to zoom. <b>Fly</b> goes anywhere in 3D. <b>Walk</b> puts you on foot; you can climb the station stairs. <b>Drive</b> hands you the nearest car. You can also tap any moving or parked car to take it.</p><p><b>Driving:</b> every tire grips, heats up, slides and wears by itself; grass is slippery. Hold <b>Drift</b> (Space) in a turn to slide. The body crumples where it’s hit, glass breaks, bumpers come off and a bent wheel can go flat. <b>Repair</b> (R) gives you a fresh car. The four tires by the speed show heat; red means flat.</p><p><b>Map</b> covers everything within 2 miles of Hanson Park. Tap a spot, or search an address, a street, a corner such as “Fullerton &amp; Cicero”, or a place.</p><p>Keyboard: 1–4 switch modes, W A S D or arrows move, E and Q go up and down, Shift goes faster, Space is the handbrake, R repairs, C changes the car camera, M opens the map, H hides the controls.</p><p>In Orbit, tap a building for its address, year and height.</p>
+<p><b>Weather:</b> pick a sky in Sun &amp; weather, or choose Changing to let it move by itself. Rain leaves puddles that dry slowly, snow settles where it isn’t driven on, and it stays dry under the viaduct.</p><h3>What’s real</h3><p>Around the viaduct, and along Grand, Parkside, Major, Armitage and Mango near the station, buildings are modeled one by one from street photos. Brick recesses, window openings and heights are set by eye, and backs that can’t be seen from the street are estimated. Farther out, footprints, addresses, building years, story counts and streets come from City of Chicago records from about 2015, so later construction is missing. Fronts there follow the building’s type, not the actual house, and store signs are made up. The Oak Park side is traced from OpenStreetMap with estimated heights. Distant ground is flat, so other viaducts and rail embankments aren’t raised.</p>
+<h3>References</h3><p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · City of Chicago building footprints and street center lines (MIT License) · ground heights from USGS 3DEP lidar · 2017 USGS Cook County lidar · USDOT National Bridge Inventory · Hanson Park station photography · Cook County 2025 orthophotos · USGS NAIP imagery · Cinema Treasures exterior photos · Google Street View (images from 2014 to 2026) and satellite views, consulted for appearance only · <a href="https://www.madeinchicagomuseum.com/single-post/zenith-radio-corp/" target="_blank" rel="noopener">Zenith Plant 1</a> · <a href="https://www.flickr.com/photos/zol87/36448193643/" target="_blank" rel="noopener">Zol87’s tank photo</a>.</p>
+<p>Clearances, grades, façade details, vegetation and vehicle movements are illustrative. This model is unsuitable for navigation or engineering.</p>
+<p>Rendering by three.js · CC0 surfaces and sky from Poly Haven.</p></section>
+<section id="card" hidden><button class="close" data-i="close" title="Close"></button><h2></h2><p></p></section>
+<div id="loading"><strong>Central Ave Viaduct</strong><span>Building the Hanson Park scene…</span></div>
+<script src="app.mjs?v=85cb19054316"></script><!--
+The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+-->
+<script>(()=>{const s=document.querySelector('#prefs h2');const r=document.createElement('div');r.className='row';r.innerHTML='<b>Offline</b><span id="offl">Saving…</span>';s&&s.after(r);const o=r.lastChild,set=t=>{o.textContent=t};
+if(!('serviceWorker' in navigator)){set('Not available in this browser');return}
+const cw=navigator.serviceWorker.controller,had=!!cw&&cw.scriptURL.includes('viaduct');location.search&&history.replaceState(null,'','./');navigator.serviceWorker.register('sw.js').then(g=>{const ok=()=>{set('Saved on this device');navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})};if(g.active&&!g.installing&&!g.waiting)ok();const w=g.installing||g.waiting;w&&w.addEventListener('statechange',()=>{if(w.state==='activated')ok();if(w.state==='redundant')set('Could not be saved. Open this again while online.')});g.addEventListener('updatefound',()=>{const n=g.installing;n&&n.addEventListener('statechange',()=>{if(n.state==='activated')set(had?'Updated. Reopen to use the new version.':'Saved on this device')})})}).catch(()=>set('Could not be saved'))})()</script></body></html>
