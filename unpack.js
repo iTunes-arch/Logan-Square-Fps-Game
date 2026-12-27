@@ -1,0 +1,1 @@
+const fs=require('fs'),z=require('zlib');exports.page=(name)=>{const r=[];JSON.parse(fs.readFileSync(__dirname+'/'+name+'.json')).forEach((h,i)=>{if(i)r.push(Buffer.from('"'));r.push(z.inflateSync(fs.readFileSync(__dirname+'/chunks/'+h)))});return Buffer.concat(r)};if(require.main===module)fs.writeFileSync(process.argv[3],exports.page(process.argv[2]));

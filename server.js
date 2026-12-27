@@ -1,0 +1,7 @@
+// serves the test pages with the measuring script in them and prints what it sends back
+const http=require('http'),fs=require('fs'),{page}=require('./unpack.js');const cache={};let idle=Date.now(),left=+(process.argv[2]||1);
+const get=(n)=>cache[n]||(cache[n]=(()=>{const b=page(n).toString('utf8'),i=b.indexOf('<head>')+6;return Buffer.from(b.slice(0,i)+'<script src="/lab.js"></script>'+b.slice(i))})());
+http.createServer((q,s)=>{const u=new URL(q.url,'http://x');idle=Date.now();if(q.method==='POST'){const c=[];q.on('data',d=>c.push(d));q.on('end',()=>{const t=Buffer.concat(c).toString();if(u.pathname==='/log'){for(const l of t.split('\n'))console.log('@@ '+l);if(t.startsWith('DONE'))fs.writeFileSync('done_'+Date.now(),t)}else if(u.pathname==='/shot'){const n=u.searchParams.get('n'),b=t.split(',')[1];for(let i=0,k=0;i<b.length;i+=3000,k++)console.log('##'+n+' '+k+' '+b.slice(i,i+3000))}s.end('ok')});return}
+ const p=u.pathname;if(p==='/lab.js'||p==='/plan.js'){s.setHeader('content-type','text/javascript');s.setHeader('cache-control','no-store');return s.end(fs.readFileSync('.'+p))}
+ if(p.startsWith('/p/')){s.setHeader('content-type','text/html; charset=utf-8');return s.end(get(p.slice(3)))}s.statusCode=404;s.end()}).listen(8080,'127.0.0.1',()=>console.log('up'));
+setInterval(()=>{if(Date.now()-idle>400e3){console.log('@@ idle, stopping');fs.writeFileSync('done_idle','');process.exit(0)}},5e3);

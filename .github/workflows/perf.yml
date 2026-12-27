@@ -1,0 +1,18 @@
+name: Speed lab (temporary)
+on:
+  push:
+    branches: [perf-lab]
+permissions:
+  contents: read
+concurrency: { group: 'perf-lab-${{ github.run_id }}', cancel-in-progress: false }
+jobs:
+  webkit:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save --silent playwright && npx playwright install webkit | tail -1
+      - run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu; system_profiler SPDisplaysDataType | head -12
+          node server.js & sleep 2; node drive.js $(cat PAGES)
